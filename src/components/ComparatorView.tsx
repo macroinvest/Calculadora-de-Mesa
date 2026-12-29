@@ -16,23 +16,23 @@ import {
 import type {
   AssetCode,
   DrawdownType,
+  IdealPlusClosestResult,
+  LeverageRangeRecommendation,
   PlanMetrics,
+  ProfileIncoherence,
   PropPlan,
   TraderProfile,
   TraderStage,
   Verdict,
 } from '../types';
 import { formatBRL, formatNumber, formatPct, formatPts, safeExternalUrl } from '../lib/format';
-import {
-  computeRecommendedLeverageRange,
-  detectProfileIncoherence,
-  selectIdealAndClosestByFee,
-} from '../lib/calc';
-import { getAssetSearchAliases } from '../lib/importParser';
 import { NumericInput } from './NumericInput';
 
 interface ComparatorViewProps {
   metricsList: PlanMetrics[];
+  leverageRange: LeverageRangeRecommendation;
+  idealPlusClosest: IdealPlusClosestResult;
+  profileIncoherence: ProfileIncoherence | null;
   profile: TraderProfile;
   onUpdateProfile: (patch: Partial<TraderProfile>) => void;
   compareIds: string[];
@@ -99,6 +99,9 @@ const STEPS: Array<{ key: StepKey; label: string }> = [
 
 export function ComparatorView({
   metricsList,
+  leverageRange,
+  idealPlusClosest: curated,
+  profileIncoherence: incoherence,
   profile,
   onUpdateProfile,
   compareIds,
@@ -117,9 +120,6 @@ export function ComparatorView({
   const [sortBy, setSortBy] = useState<SortKey>('score');
   const [onlyPriced, setOnlyPriced] = useState(false);
 
-  const leverageRange = useMemo(() => computeRecommendedLeverageRange(profile), [profile]);
-  const incoherence = useMemo(() => detectProfileIncoherence(profile), [profile]);
-
   const firms = useMemo(
     () => Array.from(new Set(metricsList.map((m) => m.plan.firm))).sort(),
     [metricsList],
@@ -134,11 +134,6 @@ export function ComparatorView({
             m.plan.drawdown <= leverageRange.maxDrawdown,
         )
         .sort((a, b) => b.mesaLabScore - a.mesaLabScore),
-    [metricsList, leverageRange],
-  );
-
-  const curated = useMemo(
-    () => selectIdealAndClosestByFee(metricsList, leverageRange, 2),
     [metricsList, leverageRange],
   );
 
@@ -217,7 +212,7 @@ export function ComparatorView({
       if (onlyPriced && (m.plan.fee === null || m.plan.fee === undefined)) return false;
       if (q) {
         const hay = normalizeText(
-          `${m.plan.firm} ${m.plan.name} ${m.plan.category ?? ''} ${m.plan.coupon ?? ''} ${getAssetSearchAliases(m.plan.asset)}`,
+          `${m.plan.firm} ${m.plan.name} ${m.plan.category ?? ''} ${m.plan.coupon ?? ''} ${m.plan.asset}`,
         );
         if (!hay.includes(q)) return false;
       }
@@ -276,14 +271,10 @@ export function ComparatorView({
     if (mode === 'curated' && curated.combined.length > 0) {
       pool = curated.combined.map((m) => m.plan.id);
     } else if (mode === 'range' && inRangeList.length > 0) {
-      pool = inRangeList
-        .filter((m) => !m.plan.isSpreadsheetRef)
-        .slice(0, 4)
-        .map((m) => m.plan.id);
+      pool = inRangeList.slice(0, 4).map((m) => m.plan.id);
     } else {
       pool = [...metricsList]
         .sort((a, b) => b.mesaLabScore - a.mesaLabScore)
-        .filter((m) => !m.plan.isSpreadsheetRef)
         .slice(0, 4)
         .map((m) => m.plan.id);
     }

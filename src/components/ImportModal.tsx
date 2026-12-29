@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import type { ExtractedPlanDraft, PropPlan, TraderProfile } from '../types';
-import {
-  EXTERNAL_AI_PROMPT,
-  extractJsonFromText,
-  findExistingMatchIndex,
-  normalizeDrafts,
-} from '../lib/importParser';
+import { EXTERNAL_AI_PROMPT, parseImportJsonApi } from '../lib/api';
 import { formatBRL } from '../lib/format';
 
 interface ImportModalProps {
@@ -116,13 +111,14 @@ export function ImportModal({
           url: url.trim() || undefined,
           text: text.trim() || undefined,
           images: images.map((i) => ({ data: i.data, mimeType: i.mimeType })),
+          existingPlans,
         }),
       });
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data?.error || 'Falha ao extrair os dados da mesa.');
       }
-      const normalized = normalizeDrafts(data);
+      const normalized = Array.isArray(data?.plans) ? (data.plans as ExtractedPlanDraft[]) : [];
       if (normalized.length === 0) {
         setError('Nenhum plano completo (mesa, nome, meta e drawdown) foi identificado. Tente um print mais nítido ou cole o texto da tabela.');
         return;
@@ -138,23 +134,21 @@ export function ImportModal({
     }
   };
 
-  const handleParseJson = () => {
+  const handleParseJson = async () => {
     setError(null);
     setDrafts([]);
     if (!jsonInput.trim()) {
       setError('Cole o JSON retornado pela sua IA.');
       return;
     }
+    setLoading(true);
     try {
-      const parsed = extractJsonFromText(jsonInput);
-      const normalized = normalizeDrafts(parsed);
-      if (normalized.length === 0) {
-        setError('JSON válido, mas nenhum plano contém mesa, nome, meta e drawdown positivos.');
-        return;
-      }
+      const normalized = await parseImportJsonApi(jsonInput, existingPlans);
       setDrafts(normalized);
-    } catch {
-      setError('JSON inválido. Verifique se copiou o bloco completo (aceita ```json ... ```).');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'JSON inválido.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -445,7 +439,7 @@ export function ImportModal({
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {drafts.map((d, i) => {
-                      const isUpdate = findExistingMatchIndex(existingPlans, d) >= 0;
+                      const isUpdate = Boolean(d.isExistingMatch);
                       return (
                         <tr key={i}>
                           <td className={`py-2 px-3 font-medium ${isUpdate ? 'text-teal-700 dark:text-teal-400' : 'text-emerald-700 dark:text-emerald-400'}`}>

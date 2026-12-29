@@ -12,14 +12,16 @@ import {
   RotateCcw,
   Upload,
 } from 'lucide-react';
-import type { CatalogFile, ExtractedPlanDraft, PropPlan, TraderProfile } from '../types';
+import type {
+  CatalogFile,
+  DailySyncStatus,
+  ExtractedPlanDraft,
+  PropPlan,
+  ResearchedFirmSummary,
+  SavedFirmSource,
+  TraderProfile,
+} from '../types';
 import { formatBRL, formatDateBR, safeExternalUrl } from '../lib/format';
-import { findExistingMatchIndex, normalizeDrafts } from '../lib/importParser';
-import {
-  mergeFirmSources,
-  type ResearchedFirmSummary,
-  type SavedFirmSource,
-} from '../lib/crawler';
 
 const FIRM_SOURCES_STORAGE_KEY = 'mesalab_firm_sources_v1';
 
@@ -34,7 +36,7 @@ interface CrawledPageSummary {
 }
 
 interface CrawlApiResponse {
-  plans?: unknown[];
+  plans?: ExtractedPlanDraft[];
   warnings?: string[];
   usedUrlFallback?: boolean;
   effectiveRulesUrl?: string | null;
@@ -46,7 +48,10 @@ interface CatalogViewProps {
   plans: PropPlan[];
   profile: TraderProfile;
   catalogUpdatedAt: string;
+  dailySync: DailySyncStatus | null;
+  serverFirmSources: ResearchedFirmSummary[];
   onSyncCatalog: () => Promise<void>;
+  onRefreshAllFirms: () => Promise<void>;
   onApplyCrawledPlans: (drafts: ExtractedPlanDraft[]) => void;
   onImportBackup: (data: { plans: PropPlan[]; profile?: Partial<TraderProfile> }) => void;
   onResetCatalog: () => void;
@@ -101,7 +106,10 @@ export function CatalogView({
   plans,
   profile,
   catalogUpdatedAt,
+  dailySync,
+  serverFirmSources,
   onSyncCatalog,
+  onRefreshAllFirms,
   onApplyCrawledPlans,
   onImportBackup,
   onResetCatalog,
@@ -111,9 +119,9 @@ export function CatalogView({
   const robotSectionRef = useRef<HTMLElement | null>(null);
   const plansUrlInputRef = useRef<HTMLInputElement | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [refreshingAll, setRefreshingAll] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
-  // Two-URL Robot Crawler state
   const [savedSources, setSavedSources] = useState<SavedFirmSource[]>(() => loadSavedFirmSources());
   const [plansUrl, setPlansUrl] = useState('');
   const [rulesUrl, setRulesUrl] = useState('');
@@ -126,10 +134,56 @@ export function CatalogView({
   const [crawledDrafts, setCrawledDrafts] = useState<ExtractedPlanDraft[]>([]);
   const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(new Set());
 
-  const researchedFirms = useMemo(
-    () => mergeFirmSources(plans, savedSources),
-    [plans, savedSources],
-  );
+  const researchedFirms = useMemo(() => {
+    const byKey = new Map<string, ResearchedFirmSummary>();
+    for (const src of serverFirmSources) {
+      byKey.set(src.firm.toLowerCase(), { ...src });
+    }
+    for (const plan of plans) {
+      const key = plan.firm.trim().toLowerCase();
+      if (!key || byKey.has(key)) continue;
+      byKey.set(key, {
+        firm: plan.firm.trim(),
+        plansUrl: plan.sourceUrl?.trim() || '',
+        rulesUrl: plan.rulesUrl?.trim() || '',
+        planCount: plans.filter((p) => p.firm.trim().toLowerCase() === key).length,
+        lastUpdatedAt: plan.reviewedAt?.slice(0, 10),
+      });
+    }
+    for (const saved of savedSources) {
+      const key = saved.firm.trim().toLowerCase();
+      if (!key) continue;
+      const existing = byKey.get(key);
+      byKey.set(key, {
+        firm: existing?.firm || saved.firm,
+        plansUrl: saved.plansUrl || existing?.plansUrl || '',
+        rulesUrl: saved.rulesUrl || existing?.rulesUrl || '',
+        planCount: existing?.planCount ?? 0,
+        lastCrawledAt: saved.lastCrawledAt || existing?.lastCrawledAt,
+        lastUpdatedAt: existing?.lastUpdatedAt || saved.lastCrawledAt,
+      });
+    }
+    return Array.from(byKey.values()).sort((a, b) => a.firm.localeCompare(b.firm, 'pt-BR'));
+  }, [plans, serverFirmSources, savedSources]);
+
+  const handleDailyRefreshNow = async () => {
+    setRefreshingAll(true);
+    setStatusMessage(null);
+    try {
+      await onRefreshAllFirms();
+      setStatusMessage({
+        type: 'ok',
+        text: 'Varredura diária executada no servidor com sucesso.',
+      });
+    } catch (err) {
+      setStatusMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Não foi possível executar a varredura diária.',
+      });
+    } finally {
+      setRefreshingAll(false);
+    }
+  };
 
   const executeCrawl = async (params: {
     targetPlansUrl: string;
@@ -162,6 +216,7 @@ export function CatalogView({
           plansUrl: cleanPlansUrl,
           rulesUrl: cleanRulesUrl || undefined,
           firmName: cleanFirmName || undefined,
+          existingPlans: plans,
         }),
       });
 
@@ -175,7 +230,7 @@ export function CatalogView({
 
       const pages = Array.isArray(data.crawledPages) ? data.crawledPages : [];
       const warnings = Array.isArray(data.warnings) ? data.warnings : [];
-      const normalized = normalizeDrafts(data.plans ?? []);
+      const normalized = Array.isArray(data.plans) ? data.plans : [];
 
       setCrawledPages(pages);
       setCrawlWarnings(warnings);
@@ -301,7 +356,7 @@ export function CatalogView({
 
   const handleExportCatalog = () => {
     const payload: CatalogFile = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       updatedAt: new Date().toISOString().slice(0, 10),
       sourceNote: 'Exportado da Calculadora de Mesa. Substitua public/planos.json no seu repositório para atualizar todos os usuários.',
       plans,
@@ -379,6 +434,41 @@ export function CatalogView({
           {statusMessage.text}
         </div>
       )}
+
+      {/* Atualização Diária Automática no Servidor */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+              Atualização diária automática ({dailySync?.intervalHours ?? 24}h)
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {dailySync?.lastMessage ||
+                'O servidor agenda automaticamente a revisão diária dos planos e regulamentos cadastrados.'}
+            </p>
+            <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1">
+              <span>Última revisão: {formatDateBR(dailySync?.lastRunAt?.slice(0, 10) || catalogUpdatedAt)}</span>
+              {dailySync?.nextRunAt && (
+                <span>Próxima rotina: {formatDateBR(dailySync.nextRunAt.slice(0, 10))}</span>
+              )}
+              <span>{researchedFirms.length} mesas monitoradas</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={refreshingAll || dailySync?.running}
+            onClick={() => void handleDailyRefreshNow()}
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+          >
+            {refreshingAll || dailySync?.running ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>{refreshingAll || dailySync?.running ? 'Atualizando mesas...' : 'Atualizar todas as mesas agora'}</span>
+          </button>
+        </div>
+      </section>
 
       {/* Mesas já pesquisadas */}
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
@@ -902,7 +992,7 @@ export function CatalogView({
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {crawledDrafts.map((draft, idx) => {
                     const checked = selectedIndexes.has(idx);
-                    const isExisting = findExistingMatchIndex(plans, draft) >= 0;
+                    const isExisting = Boolean(draft.isExistingMatch);
                     const rulesSummary = [
                       draft.consistencyRule ? `Consist.: ${draft.consistencyRule}` : null,
                       draft.closeTime ? `Zeragem: ${draft.closeTime}` : null,

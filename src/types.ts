@@ -1,7 +1,5 @@
 export type AssetCode = 'WDO' | 'WIN' | 'CUSTOM';
-
 export type UserRole = 'admin' | 'especial' | 'geral';
-
 export type TabKey = 'comparador' | 'gestao' | 'regulamentos' | 'catalogo' | 'usuarios';
 
 export interface UserAccountProfile {
@@ -37,83 +35,72 @@ export type DrawdownType =
   | 'A Confirmar';
 
 export type Verdict = 'Vale a Pena' | 'Avaliar' | 'Arriscado';
-
 export type TraderStage = 'estudo' | 'consistente' | 'profissional';
-
 export type PlanFormat = 'sem_prazo' | 'direto_remunerado' | 'prazo_fixo' | 'avaliacao';
 
 export interface PropPlan {
   id: string;
   firm: string;
   name: string;
-  category?: string; // ex.: "Sem Prazo", "Direto", "Margem Turbinada", "60 dias"
+  category?: string;
   asset: AssetCode;
-  pointValue?: number; // overrides WDO=10 / WIN=0.20 if CUSTOM
-  fee: number | null; // current promo/final fee (null = N/I)
-  feeFull?: number | null; // original full price before discount
+  pointValue?: number;
+  fee: number | null;
+  feeFull?: number | null;
   coupon?: string;
   discountLabel?: string;
-  promoExpiresAt?: string; // YYYY-MM-DD
+  promoExpiresAt?: string;
   activationFee?: number | null;
   cashback?: number | null;
-  target: number; // evaluation profit target in R$
-  drawdown: number; // total max drawdown in R$
-  ddBase?: number; // optional base DD before margin boost (e.g. Euroinvest 8k+4k)
-  ddBonus?: number; // optional bonus DD (margin boost)
+  target: number;
+  drawdown: number;
+  ddBase?: number;
+  ddBonus?: number;
   ddType: DrawdownType;
-  dailyStop?: number | null; // firm daily loss limit in R$
+  dailyStop?: number | null;
   maxContracts: number;
   minDays?: number | null;
-  maxDays?: number | null; // null = sem prazo
-  businessDaysPlan?: number; // default planning window (ex: 22)
+  maxDays?: number | null;
+  businessDaysPlan?: number;
   holidays?: number;
   consistencyRule?: string;
   newsRule?: string;
   overnightRule?: string;
   closeTime?: string;
-  payoutPct: number; // 0..100
+  payoutPct: number;
   payoutNote?: string;
   payoutDays?: string;
   sourceUrl?: string;
   rulesUrl?: string;
-  reviewedAt: string; // YYYY-MM-DD
+  reviewedAt: string;
   notes?: string;
   redFlags?: string[];
-  isSpreadsheetRef?: boolean; // marks LVL Grow original spreadsheet audit target
-  isEstimate?: boolean; // true when regulation detail needs confirmation
+  isEstimate?: boolean;
 }
 
-export type EntryStyle = 'entrada_seca' | 'distribui_lotes';
-
 export interface TraderProfile {
-  winRatePct: number; // e.g., 70
-  payoff: number; // e.g., 1.5 (Gain : 1 Risk)
-  businessDays: number; // e.g., 22 (synced automatically when startDate is set)
-  holidays: number; // e.g., 0
-  approvalDays: number; // Prazo para aprovação em dias corridos (ex.: 30)
-  startDate: string | null; // YYYY-MM-DD — calcula dias úteis B3 automaticamente
+  winRatePct: number;
+  payoff: number;
+  businessDays: number;
+  holidays: number;
+  approvalDays: number;
+  startDate: string | null;
   asset: AssetCode;
-  customPointValue: number; // used when asset === 'CUSTOM'
-  costPerContractWdo: number; // round-trip R$ per contract
-  costPerContractWin: number; // round-trip R$ per contract
+  customPointValue: number;
+  costPerContractWdo: number;
+  costPerContractWin: number;
   costPerContractCustom: number;
-  preferredContracts: number | null; // null = auto healthy
-  preferredOpsPerDay: number | null; // null = auto healthy
-  // Similarity filter ("planos similares")
-  currentContracts: number | null; // "Com quantos contratos você opera hoje?"
-  desiredContracts: number | null; // "Com quantos contratos gostaria de operar?"
-  monthlyIncomeGoal: number | null; // "Qual rendimento mensal gostaria de fazer? (R$)"
+  preferredContracts: number | null;
+  preferredOpsPerDay: number | null;
+  currentContracts: number | null;
+  desiredContracts: number | null;
+  monthlyIncomeGoal: number | null;
   onlySimilarPlans: boolean;
-  // Financial leverage & trader maturity
-  currentCapital: number | null; // Margin/capital currently traded (R$); ideal leverage = 3x
-  traderStage: TraderStage; // 'estudo' | 'consistente' | 'profissional'
-  // Entry & partial-exit strategy ("entrada seca vs distribui lotes" + "com/sem parcial")
-  entryStyle: EntryStyle;
-  entryLotsCount: number; // number of price-level entries when entryStyle === 'distribui_lotes'
-  entryLevelStepPts: number | null; // price spacing in points between levels (null = asset default: 1pt WDO / 50pts WIN)
+  currentCapital: number | null;
+  traderStage: TraderStage;
   partialEnabled: boolean;
-  partialPct: number; // % of position closed at first target (e.g., 50)
-  partialTargetPts: number | null; // null = auto default (3 pts WDO / 150 pts WIN)
+  partialPct: number;
+  partialTargetPts: number | null;
   moveStopToBreakeven: boolean;
 }
 
@@ -134,8 +121,8 @@ export interface HealthySetup {
   ptsPerOpStop: number;
   dailyCostRt: number;
   totalPeriodCost: number;
-  ddRiskPctPerDay: number; // dailyStop / drawdown * 100
-  folegoDays: number; // drawdown / dailyStop
+  ddRiskPctPerDay: number;
+  folegoDays: number;
   withinFirmDailyStop: boolean;
   isRealisticPts: boolean;
   isLowContracts: boolean;
@@ -144,7 +131,7 @@ export interface HealthySetup {
 }
 
 export interface PartialExitPlan {
-  available: boolean; // requires >= 2 contracts
+  available: boolean;
   enabled: boolean;
   totalContracts: number;
   partialContracts: number;
@@ -155,10 +142,10 @@ export interface PartialExitPlan {
   stopPts: number;
   partialCash: number;
   runnerCash: number;
-  fullWinCash: number; // gross win before costs if runner hits target
-  breakevenCash: number; // result if stopped at entry after partial
-  fullStopCash: number; // loss if stopped before partial
-  effectivePayoffWithPartial: number; // fullWin / fullStop
+  fullWinCash: number;
+  breakevenCash: number;
+  fullStopCash: number;
+  effectivePayoffWithPartial: number;
 }
 
 export type PlanFitLabel =
@@ -171,20 +158,9 @@ export type PlanFitLabel =
 export interface PlanFit {
   label: PlanFitLabel;
   isSimilar: boolean;
-  projectedMonthlyNet: number; // base monthly net after payout split
+  projectedMonthlyNet: number;
   reason: string;
-  capitalRatio: number | null; // plan.drawdown / currentCapital
-}
-
-export interface SpreadsheetAudit {
-  exactDailyTarget: number;
-  exactDailyStop: number;
-  exactCheckTotal: number;
-  legacyDailyTarget: number;
-  legacyDailyStop: number;
-  legacyProjectedTotal: number;
-  legacyDiffAmount: number;
-  legacyDiffPct: number;
+  capitalRatio: number | null;
 }
 
 export interface PlanMetrics {
@@ -204,15 +180,15 @@ export interface PlanMetrics {
   expectancyPerDay: number;
   netTargetAfterCosts: number;
   grossTargetNeeded: number;
-  targetToDdRatio: number; // target / drawdown
-  costPer1kDd: number | null; // fee / (drawdown/1000)
-  leverageMultiple: number | null; // drawdown / fee (how many R$ of margin per R$ 1 paid)
+  targetToDdRatio: number;
+  costPer1kDd: number | null;
+  leverageMultiple: number | null;
   planFormat: PlanFormat;
   planFormatLabel: string;
-  daysToRecoverFee: number | null; // after approval & payout split
+  daysToRecoverFee: number | null;
   setup: HealthySetup;
-  activeSetup: HealthySetup; // using preferred overrides when provided
-  mesaLabScore: number; // 0..100 objective decision index
+  activeSetup: HealthySetup;
+  mesaLabScore: number;
   verdict: Verdict;
   verdictReasons: string[];
   fit: PlanFit;
@@ -262,4 +238,165 @@ export interface ExtractedPlanDraft {
   rulesUrl?: string;
   notes?: string;
   redFlags?: string[];
+  isExistingMatch?: boolean;
+}
+
+export interface ApprovalHoliday {
+  iso: string;
+  name: string;
+}
+
+export interface ApprovalCalendarSummary {
+  startDate: string;
+  endDate: string;
+  calendarDays: number;
+  weekdaysTotal: number;
+  businessDays: number;
+  holidays: ApprovalHoliday[];
+}
+
+export interface DynamicContractOption {
+  contracts: number;
+  pctOfMax: number;
+  isIdeal: boolean;
+}
+
+export interface DynamicOpsOption {
+  ops: number;
+  isIdeal: boolean;
+}
+
+export interface ProfileIncoherence {
+  kind: 'too_many_contracts' | 'income_too_high';
+  message: string;
+  suggestedIncome: number;
+  suggestedContracts: number;
+}
+
+export interface LeverageRangeRecommendation {
+  minDrawdown: number;
+  maxDrawdown: number;
+  idealDrawdown: number;
+  basis: 'capital' | 'income' | 'contracts' | 'default';
+  basisLabel: string;
+  multiplierLabel: string;
+  explanation: string;
+  recommendedFormat: PlanFormat;
+  recommendedFormatLabel: string;
+  formatExplanation: string;
+}
+
+export interface ClosestFeeEntry {
+  metrics: PlanMetrics;
+  feeDiff: number | null;
+}
+
+export interface IdealPlusClosestResult {
+  ideal: PlanMetrics | null;
+  closestByFee: ClosestFeeEntry[];
+  combined: PlanMetrics[];
+  idealIsInRange: boolean;
+}
+
+export interface FullHandScenario {
+  available: boolean;
+  contracts: number;
+  opsPerDay: number;
+  dailyCostRt: number;
+  costPerOpRt: number;
+  dailyGainGross: number;
+  dailyLossGross: number;
+  feesExceedStop: boolean;
+  cashPerOpTargetNet: number;
+  cashPerOpTargetGross: number;
+  cashPerOpStopNet: number;
+  cashPerOpStopGross: number;
+  ptsPerOpTarget: number;
+  ptsPerOpStop: number;
+  ddRiskPctPerDay: number;
+  folegoDays: number;
+}
+
+export interface PartialFullHandScenario extends FullHandScenario {
+  partialPlan: PartialExitPlan;
+}
+
+export interface OperationalManagementPlan {
+  dailyGainNet: number;
+  dailyGainGross: number;
+  dailyLossNet: number;
+  dailyLossGross: number;
+  dailyCostRt: number;
+  feesExceedStop: boolean;
+  firmDailyStop: number | null;
+  withinFirmDailyStop: boolean;
+  ddRiskPctPerDay: number;
+  folegoDays: number;
+  opsPerDay: number;
+  partialEnabled: boolean;
+  noPartial: FullHandScenario;
+  withPartial: PartialFullHandScenario;
+}
+
+export interface RiskDetailPayload {
+  planId: string;
+  mgmt: OperationalManagementPlan;
+  scenarios: HealthySetup[];
+  curve: ProjectionPoint[];
+  contractOptions: DynamicContractOption[];
+  opsOptions: DynamicOpsOption[];
+  minPayoffForWinRate: number;
+  ptsRange: { minIdeal: number; ideal: number; max: number };
+}
+
+export interface CalculateResponse {
+  calendarSummary: ApprovalCalendarSummary;
+  metricsList: PlanMetrics[];
+  recommendedPlanId: string;
+  selectedPlanId: string;
+  leverageRange: LeverageRangeRecommendation;
+  idealPlusClosest: IdealPlusClosestResult;
+  profileIncoherence: ProfileIncoherence | null;
+  selectedRiskDetail: RiskDetailPayload | null;
+}
+
+export interface SavedFirmSource {
+  firm: string;
+  plansUrl: string;
+  rulesUrl: string;
+  lastCrawledAt?: string;
+}
+
+export interface ResearchedFirmSummary extends SavedFirmSource {
+  planCount: number;
+  lastUpdatedAt?: string;
+}
+
+export interface DailyFirmSyncResult {
+  firm: string;
+  ok: boolean;
+  plansFound: number;
+  added: number;
+  updated: number;
+  message: string;
+  checkedAt: string;
+}
+
+export interface DailySyncStatus {
+  enabled: boolean;
+  aiConfigured: boolean;
+  intervalHours: number;
+  running: boolean;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+  firmsTotal: number;
+  firmsUpdated: number;
+  plansUpdated: number;
+  lastMessage: string;
+  firmResults: DailyFirmSyncResult[];
+}
+
+export interface CatalogApiResponse extends CatalogFile {
+  dailySync: DailySyncStatus;
+  firmSources: ResearchedFirmSummary[];
 }

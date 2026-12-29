@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LogIn, LogOut, Moon, Sun, X } from 'lucide-react';
-import type { CatalogFile, ExtractedPlanDraft, PropPlan, TabKey, TraderProfile } from './types';
+import type {
+  CalculateResponse,
+  DailySyncStatus,
+  ExtractedPlanDraft,
+  PropPlan,
+  ResearchedFirmSummary,
+  TabKey,
+  TraderProfile,
+} from './types';
 import {
-  computeApprovalBusinessDays,
-  computeRecommendedLeverageRange,
+  calculateWorkspaceApi,
   DEFAULT_TRADER_PROFILE,
-  evaluatePlan,
-  selectIdealAndClosestByFee,
-} from './lib/calc';
+  fetchCatalogApi,
+  refreshCatalogApi,
+  upsertPlansApi,
+} from './lib/api';
 import {
   canAccessTab,
   canImportPlans,
@@ -18,7 +26,6 @@ import {
   getRoleLabel,
   isLvlPlan,
 } from './lib/access';
-import { upsertPlans } from './lib/importParser';
 import { formatDateBR, getTodayLocalIso } from './lib/format';
 import { useAuth } from './contexts/AuthContext';
 import { ComparatorView } from './components/ComparatorView';
@@ -39,7 +46,7 @@ const STORAGE_KEYS = {
   theme: 'mesalab_theme_v1',
 };
 
-const DEFAULT_COMPARE_IDS = ['lvl-start', 'lvl-growth', 'lvl-apex', 'lvl-grow-planilha'];
+const DEFAULT_COMPARE_IDS = ['lvl-start', 'lvl-growth', 'lvl-apex', 'mide-active-4'];
 
 const ALL_NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'comparador', label: 'Comparador' },
@@ -52,8 +59,7 @@ const ALL_NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
 function readJsonStorage<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
   }
@@ -83,9 +89,7 @@ export default function App() {
     let applyV2Defaults = false;
     try {
       applyV2Defaults = localStorage.getItem(STORAGE_KEYS.defaultsV2) !== '1';
-      if (applyV2Defaults) {
-        localStorage.setItem(STORAGE_KEYS.defaultsV2, '1');
-      }
+      if (applyV2Defaults) localStorage.setItem(STORAGE_KEYS.defaultsV2, '1');
     } catch {
       // Ignore storage errors
     }
@@ -103,17 +107,14 @@ export default function App() {
           }
         : {}),
     };
-    const startDate = today;
-    const approvalDays = merged.approvalDays || DEFAULT_TRADER_PROFILE.approvalDays;
-    const cal = computeApprovalBusinessDays(startDate, approvalDays);
     return {
       ...merged,
-      startDate,
-      approvalDays,
-      businessDays: cal.businessDays,
+      startDate: today,
+      approvalDays: merged.approvalDays || DEFAULT_TRADER_PROFILE.approvalDays,
       holidays: 0,
     };
   });
+
   const [compareIds, setCompareIds] = useState<string[]>(() =>
     readJsonStorage<string[]>(STORAGE_KEYS.compareIds, DEFAULT_COMPARE_IDS),
   );
@@ -121,14 +122,18 @@ export default function App() {
   const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<string>(
     () => localStorage.getItem(STORAGE_KEYS.catalogUpdatedAt) || '2026-12-29',
   );
+  const [dailySync, setDailySync] = useState<DailySyncStatus | null>(null);
+  const [firmSources, setFirmSources] = useState<ResearchedFirmSummary[]>([]);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(plans.length === 0);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.theme);
-    return saved === 'dark';
-  });
+  const [calcResult, setCalcResult] = useState<CalculateResponse | null>(null);
+  const [calcError, setCalcError] = useState<string | null>(null);
+  const hasCalculatedOnce = useRef(false);
 
+  const [darkMode, setDarkMode] = useState<boolean>(
+    () => localStorage.getItem(STORAGE_KEYS.theme) === 'dark',
+  );
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [editorState, setEditorState] = useState<{ open: boolean; plan: PropPlan | null }>({
     open: false,
@@ -136,9 +141,7 @@ export default function App() {
   });
   const [toast, setToast] = useState<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-  }, []);
+  const showToast = useCallback((msg: string) => setToast(msg), []);
 
   useEffect(() => {
     if (!toast) return;
@@ -146,14 +149,10 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  // Keep active tab strictly inside allowed tabs for the current role
   useEffect(() => {
-    if (!canAccessTab(role, activeTab)) {
-      setActiveTab(getDefaultTabForRole(role));
-    }
+    if (!canAccessTab(role, activeTab)) setActiveTab(getDefaultTabForRole(role));
   }, [role, activeTab]);
 
-  // Close privileged modals immediately if user loses permission
   useEffect(() => {
     if (!canImportPlans(role)) {
       setImportModalOpen(false);
@@ -161,17 +160,13 @@ export default function App() {
     }
   }, [role]);
 
-  // Sync dark mode class on <html>
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
     localStorage.setItem(STORAGE_KEYS.theme, darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
-  // Persist user data locally
   useEffect(() => {
-    if (plans.length > 0) {
-      localStorage.setItem(STORAGE_KEYS.plans, JSON.stringify(plans));
-    }
+    if (plans.length > 0) localStorage.setItem(STORAGE_KEYS.plans, JSON.stringify(plans));
   }, [plans]);
 
   useEffect(() => {
@@ -186,28 +181,20 @@ export default function App() {
     localStorage.setItem(STORAGE_KEYS.catalogUpdatedAt, catalogUpdatedAt);
   }, [catalogUpdatedAt]);
 
-  const fetchCatalog = useCallback(async (): Promise<CatalogFile> => {
-    let res = await fetch('/api/catalog', { cache: 'no-store' });
-    if (!res.ok) {
-      res = await fetch('/planos.json', { cache: 'no-store' });
-    }
-    if (!res.ok) {
-      throw new Error('Não foi possível baixar o catálogo planos.json.');
-    }
-    return (await res.json()) as CatalogFile;
-  }, []);
-
-  // Load initial catalog or auto-merge when central catalog.schemaVersion is newer
+  // Load central catalog & daily sync metadata on mount
   useEffect(() => {
     let cancelled = false;
     const storedSchema = Number(localStorage.getItem(STORAGE_KEYS.catalogSchema) || '1');
     const isEmpty = plans.length === 0;
 
-    fetchCatalog()
+    fetchCatalogApi()
       .then((catalog) => {
         if (cancelled) return;
         const incomingSchema = Number(catalog.schemaVersion ?? 1);
         const incomingPlans = catalog.plans ?? [];
+        setDailySync(catalog.dailySync ?? null);
+        setFirmSources(catalog.firmSources ?? []);
+
         if (isEmpty) {
           setPlans(incomingPlans);
           setCatalogUpdatedAt(catalog.updatedAt || getTodayLocalIso());
@@ -215,16 +202,11 @@ export default function App() {
           setLoadError(null);
         } else if (incomingSchema > storedSchema && incomingPlans.length > 0) {
           setPlans((prev) => {
-            const next = [...prev];
-            for (const incoming of incomingPlans) {
-              const idx = next.findIndex((p) => p.id === incoming.id);
-              if (idx >= 0) {
-                next[idx] = { ...incoming };
-              } else {
-                next.push(incoming);
-              }
-            }
-            return next;
+            const incomingIds = new Set(incomingPlans.map((p) => p.id));
+            const preservedCustom = prev.filter(
+              (p) => !incomingIds.has(p.id) && p.id !== 'lvl-grow-planilha',
+            );
+            return [...incomingPlans, ...preservedCustom];
           });
           setCatalogUpdatedAt(catalog.updatedAt || getTodayLocalIso());
           localStorage.setItem(STORAGE_KEYS.catalogSchema, String(incomingSchema));
@@ -239,27 +221,61 @@ export default function App() {
       .finally(() => {
         if (!cancelled) setLoadingInitial(false);
       });
+
     return () => {
       cancelled = true;
     };
-    // Intentionally run once on mount to avoid overwriting subsequent user edits
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchCatalog]);
+  }, []);
 
   const todayIso = useMemo(() => getTodayLocalIso(), []);
 
-  // Access-filtered plans: geral ALWAYS sees ONLY LVL; while onlyLvlActive is true, all roles see ONLY LVL
   const visiblePlans = useMemo(
     () => filterPlansForAccess(plans, role, onlyLvlActive),
     [plans, role, onlyLvlActive],
   );
-
   const lvlPlansCount = useMemo(() => plans.filter(isLvlPlan).length, [plans]);
 
-  const metricsList = useMemo(
-    () => visiblePlans.map((plan) => evaluatePlan(plan, profile, todayIso)),
-    [visiblePlans, profile, todayIso],
-  );
+  // Execute ALL calculations on the backend via POST /api/calculate
+  useEffect(() => {
+    if (visiblePlans.length === 0) {
+      setCalcResult(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const delayMs = hasCalculatedOnce.current ? 50 : 0;
+
+    const timer = window.setTimeout(() => {
+      calculateWorkspaceApi(
+        {
+          plans: visiblePlans,
+          profile,
+          selectedPlanId: selectedRiskId,
+          referenceDateIso: todayIso,
+        },
+        controller.signal,
+      )
+        .then((res) => {
+          hasCalculatedOnce.current = true;
+          setCalcResult(res);
+          setCalcError(null);
+        })
+        .catch((err) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          setCalcError(err instanceof Error ? err.message : 'Erro ao calcular no servidor.');
+        });
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [visiblePlans, profile, selectedRiskId, todayIso]);
+
+  const metricsList = calcResult?.metricsList ?? [];
+  const recommendedPlanId = calcResult?.recommendedPlanId ?? '';
+  const effectiveRiskId = calcResult?.selectedPlanId ?? '';
 
   const visibleCompareIds = useMemo(() => {
     const visibleSet = new Set(visiblePlans.map((p) => p.id));
@@ -267,27 +283,15 @@ export default function App() {
     return filtered.length > 0 ? filtered : visiblePlans.slice(0, 4).map((p) => p.id);
   }, [compareIds, visiblePlans]);
 
-  const recommendedPlanId = useMemo(() => {
-    const range = computeRecommendedLeverageRange(profile);
-    const rec = selectIdealAndClosestByFee(metricsList, range, 2);
-    return rec.ideal?.plan.id ?? metricsList[0]?.plan.id ?? '';
-  }, [metricsList, profile]);
-
-  const effectiveRiskId =
-    selectedRiskId && metricsList.some((m) => m.plan.id === selectedRiskId)
-      ? selectedRiskId
-      : recommendedPlanId;
-
   const handleUpdateProfile = useCallback((patch: Partial<TraderProfile>) => {
     setProfile((prev) => {
       const next: TraderProfile = { ...prev, ...patch };
       if (patch.startDate !== undefined || patch.approvalDays !== undefined) {
-        const startDate = next.startDate || getTodayLocalIso();
-        const approvalDays = Math.max(1, Math.min(365, Math.round(next.approvalDays || DEFAULT_TRADER_PROFILE.approvalDays)));
-        const cal = computeApprovalBusinessDays(startDate, approvalDays);
-        next.startDate = cal.startDate;
-        next.approvalDays = cal.calendarDays;
-        next.businessDays = cal.businessDays;
+        next.startDate = next.startDate || getTodayLocalIso();
+        next.approvalDays = Math.max(
+          1,
+          Math.min(365, Math.round(next.approvalDays || DEFAULT_TRADER_PROFILE.approvalDays)),
+        );
         next.holidays = 0;
       } else if (patch.businessDays !== undefined) {
         next.startDate = null;
@@ -331,81 +335,92 @@ export default function App() {
       const target = plans.find((p) => p.id === id);
       setPlans((prev) => prev.filter((p) => p.id !== id));
       setCompareIds((prev) => prev.filter((x) => x !== id));
-      if (target) {
-        showToast(`Plano "${target.firm} — ${target.name}" removido.`);
-      }
+      if (target) showToast(`Plano "${target.firm} — ${target.name}" removido.`);
     },
     [plans, showToast],
   );
 
   const handleApplyImportedDrafts = useCallback(
-    (drafts: ExtractedPlanDraft[], winRatePct: number, payoff: number) => {
+    async (drafts: ExtractedPlanDraft[], winRatePct: number, payoff: number) => {
       setProfile((prev) => ({
         ...prev,
         winRatePct: Math.min(95, Math.max(10, winRatePct || prev.winRatePct)),
         payoff: Math.min(5, Math.max(0.5, payoff || prev.payoff)),
       }));
-      setPlans((prev) => {
-        const { nextPlans, addedCount, updatedCount } = upsertPlans(prev, drafts, todayIso);
+      try {
+        const merged = await upsertPlansApi(plans, drafts);
+        setPlans(merged.nextPlans);
         showToast(
-          `Importação concluída: ${addedCount} novo(s), ${updatedCount} atualizado(s).`,
+          `Importação concluída: ${merged.addedCount} novo(s), ${merged.updatedCount} atualizado(s).`,
         );
-        return nextPlans;
-      });
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro ao aplicar planos importados.');
+      }
     },
-    [todayIso, showToast],
+    [plans, showToast],
   );
 
   const handleApplyCrawledPlans = useCallback(
-    (drafts: ExtractedPlanDraft[]) => {
-      setPlans((prev) => {
-        const { nextPlans, addedCount, updatedCount } = upsertPlans(prev, drafts, todayIso);
+    async (drafts: ExtractedPlanDraft[]) => {
+      try {
+        const merged = await upsertPlansApi(plans, drafts);
+        setPlans(merged.nextPlans);
         showToast(
-          `Robô aplicado ao catálogo: ${addedCount} novo(s), ${updatedCount} atualizado(s).`,
+          `Robô aplicado ao catálogo: ${merged.addedCount} novo(s), ${merged.updatedCount} atualizado(s).`,
         );
-        return nextPlans;
-      });
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Erro ao aplicar planos do robô.');
+      }
     },
-    [todayIso, showToast],
+    [plans, showToast],
   );
 
   const handleSyncCatalog = useCallback(async () => {
-    const catalog = await fetchCatalog();
+    const catalog = await fetchCatalogApi();
     setPlans((prev) => {
       const next = [...prev];
       for (const incoming of catalog.plans ?? []) {
         const idxById = next.findIndex((p) => p.id === incoming.id);
-        if (idxById >= 0) {
-          next[idxById] = { ...incoming };
-        } else {
-          next.push(incoming);
-        }
+        if (idxById >= 0) next[idxById] = { ...incoming };
+        else next.push(incoming);
       }
       return next;
     });
+    setDailySync(catalog.dailySync ?? null);
+    setFirmSources(catalog.firmSources ?? []);
     setCatalogUpdatedAt(catalog.updatedAt || todayIso);
-    localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 2));
-  }, [fetchCatalog, todayIso]);
+    localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
+  }, [todayIso]);
+
+  const handleRefreshAllFirms = useCallback(async () => {
+    const catalog = await refreshCatalogApi();
+    setPlans(catalog.plans ?? []);
+    setDailySync(catalog.dailySync ?? null);
+    setFirmSources(catalog.firmSources ?? []);
+    setCatalogUpdatedAt(catalog.updatedAt || todayIso);
+    localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
+    showToast(catalog.dailySync?.lastMessage || 'Catálogo atualizado.');
+  }, [todayIso, showToast]);
 
   const handleResetCatalog = useCallback(async () => {
     try {
-      const catalog = await fetchCatalog();
+      const catalog = await fetchCatalogApi();
       setPlans(catalog.plans ?? []);
       setCompareIds(DEFAULT_COMPARE_IDS);
+      setDailySync(catalog.dailySync ?? null);
+      setFirmSources(catalog.firmSources ?? []);
       setCatalogUpdatedAt(catalog.updatedAt || todayIso);
-      localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 2));
+      localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
       showToast('Catálogo padrão restaurado.');
     } catch {
       showToast('Não foi possível restaurar o catálogo padrão.');
     }
-  }, [fetchCatalog, todayIso, showToast]);
+  }, [todayIso, showToast]);
 
   const handleImportBackup = useCallback(
     (data: { plans: PropPlan[]; profile?: Partial<TraderProfile> }) => {
       setPlans(data.plans);
-      if (data.profile) {
-        setProfile((prev) => ({ ...prev, ...data.profile }));
-      }
+      if (data.profile) setProfile((prev) => ({ ...prev, ...data.profile }));
       showToast(`Backup restaurado (${data.plans.length} planos).`);
     },
     [showToast],
@@ -420,17 +435,16 @@ export default function App() {
   const userCanImport = canImportPlans(role);
   const userCanSeeComparator = canAccessTab(role, 'comparador');
   const userCanManageUsers = canManageUsers(role);
-
   const safeActiveTab: TabKey = canAccessTab(role, activeTab)
     ? activeTab
     : getDefaultTabForRole(role);
 
+  const isWaitingForInitialCalc = !loadingInitial && !loadError && visiblePlans.length > 0 && !calcResult && !calcError;
+
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Top Bar */}
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 md:gap-8">
-          {/* Zone 1: Brand wordmark */}
           <button
             type="button"
             onClick={() => setActiveTab(getDefaultTabForRole(role))}
@@ -439,11 +453,7 @@ export default function App() {
             Calculadora de Mesa
           </button>
 
-          {/* Zone 2: Role-gated navigation links */}
-          <nav
-            aria-label="Navegação principal"
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
-          >
+          <nav aria-label="Navegação principal" className="hidden md:flex items-center gap-6 text-sm font-medium">
             {navItems.map((item) => {
               const active = safeActiveTab === item.key;
               return (
@@ -464,7 +474,6 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Privileged import action + Auth control */}
           <div className="flex items-center gap-2.5 shrink-0">
             {userCanImport && (
               <button
@@ -511,7 +520,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Mobile navigation row (only shown when user has multiple tabs) */}
         {navItems.length > 1 && (
           <nav
             aria-label="Navegação móvel"
@@ -538,7 +546,6 @@ export default function App() {
         )}
       </header>
 
-      {/* Auth feedback banner */}
       {authError && (
         <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-900">
           <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
@@ -555,25 +562,27 @@ export default function App() {
         </div>
       )}
 
-      {/* Main Content */}
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-8">
-        {loadingInitial ? (
+        {loadingInitial || isWaitingForInitialCalc ? (
           <div className="space-y-4 animate-pulse" aria-busy="true">
             <div className="h-32 rounded-xl bg-slate-200 dark:bg-slate-800" />
             <div className="h-20 rounded-xl bg-slate-200 dark:bg-slate-800" />
             <div className="h-80 rounded-xl bg-slate-200 dark:bg-slate-800" />
           </div>
-        ) : loadError ? (
+        ) : loadError || calcError ? (
           <div className="bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900 rounded-xl p-8 text-center space-y-3">
-            <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>
+            <p className="text-sm text-red-700 dark:text-red-400">{loadError || calcError}</p>
             <button
               type="button"
               onClick={() => {
                 setLoadError(null);
+                setCalcError(null);
                 setLoadingInitial(true);
-                fetchCatalog()
+                fetchCatalogApi()
                   .then((cat) => {
                     setPlans(cat.plans ?? []);
+                    setDailySync(cat.dailySync ?? null);
+                    setFirmSources(cat.firmSources ?? []);
                     setCatalogUpdatedAt(cat.updatedAt || todayIso);
                   })
                   .catch((e) => setLoadError(e instanceof Error ? e.message : 'Erro ao carregar.'))
@@ -586,9 +595,12 @@ export default function App() {
           </div>
         ) : (
           <>
-            {safeActiveTab === 'comparador' && userCanSeeComparator && (
+            {safeActiveTab === 'comparador' && userCanSeeComparator && calcResult && (
               <ComparatorView
                 metricsList={metricsList}
+                leverageRange={calcResult.leverageRange}
+                idealPlusClosest={calcResult.idealPlusClosest}
+                profileIncoherence={calcResult.profileIncoherence}
                 profile={profile}
                 onUpdateProfile={handleUpdateProfile}
                 compareIds={visibleCompareIds}
@@ -606,6 +618,8 @@ export default function App() {
                 metricsList={metricsList}
                 selectedPlanId={effectiveRiskId}
                 recommendedPlanId={recommendedPlanId}
+                calendarSummary={calcResult?.calendarSummary ?? null}
+                riskDetail={calcResult?.selectedRiskDetail ?? null}
                 onSelectPlan={setSelectedRiskId}
                 profile={profile}
                 onUpdateProfile={handleUpdateProfile}
@@ -625,7 +639,10 @@ export default function App() {
                 plans={visiblePlans}
                 profile={profile}
                 catalogUpdatedAt={catalogUpdatedAt}
+                dailySync={dailySync}
+                serverFirmSources={firmSources}
                 onSyncCatalog={handleSyncCatalog}
+                onRefreshAllFirms={handleRefreshAllFirms}
                 onApplyCrawledPlans={handleApplyCrawledPlans}
                 onImportBackup={handleImportBackup}
                 onResetCatalog={handleResetCatalog}
@@ -644,7 +661,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Footer with Theme Toggle */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div>
@@ -671,7 +687,6 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Toast Feedback */}
       {toast && (
         <div
           role="status"
@@ -681,7 +696,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Privileged Modals */}
       {userCanImport && (
         <>
           <ImportModal

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
@@ -10,17 +10,13 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import type { AssetCode, PlanMetrics, TraderProfile } from '../types';
-import {
-  buildDynamicContractOptions,
-  buildDynamicOpsOptions,
-  buildOperationalManagementPlan,
-  buildProjectionCurve,
-  buildScenarioMatrix,
-  computeApprovalBusinessDays,
-  computeMinPayoffForWinRate,
-  getHealthyPtsCeiling,
-} from '../lib/calc';
+import type {
+  ApprovalCalendarSummary,
+  AssetCode,
+  PlanMetrics,
+  RiskDetailPayload,
+  TraderProfile,
+} from '../types';
 import {
   formatBRL,
   formatDateBR,
@@ -53,6 +49,8 @@ interface RiskViewProps {
   metricsList: PlanMetrics[];
   selectedPlanId: string;
   recommendedPlanId: string;
+  calendarSummary: ApprovalCalendarSummary | null;
+  riskDetail: RiskDetailPayload | null;
   onSelectPlan: (id: string) => void;
   profile: TraderProfile;
   onUpdateProfile: (patch: Partial<TraderProfile>) => void;
@@ -73,6 +71,8 @@ export function RiskView({
   metricsList,
   selectedPlanId,
   recommendedPlanId,
+  calendarSummary: serverCalendar,
+  riskDetail,
   onSelectPlan,
   profile,
   onUpdateProfile,
@@ -89,36 +89,22 @@ export function RiskView({
   );
 
   const [openHelp, setOpenHelp] = useState<HelpTopic | null>(null);
+  const toggleHelp = (topic: HelpTopic) => setOpenHelp((prev) => (prev === topic ? null : topic));
 
-  const toggleHelp = (topic: HelpTopic) => {
-    setOpenHelp((prev) => (prev === topic ? null : topic));
-  };
-
-  const todayIso = useMemo(() => getTodayLocalIso(), []);
+  const todayIso = getTodayLocalIso();
   const effectiveStartDate = profile.startDate || todayIso;
   const effectiveApprovalDays = Math.max(1, Math.min(365, Math.round(profile.approvalDays || 60)));
 
-  const calendarSummary = useMemo(
-    () => computeApprovalBusinessDays(effectiveStartDate, effectiveApprovalDays),
-    [effectiveStartDate, effectiveApprovalDays],
-  );
+  const calendarSummary: ApprovalCalendarSummary = serverCalendar ?? {
+    startDate: effectiveStartDate,
+    endDate: effectiveStartDate,
+    calendarDays: effectiveApprovalDays,
+    weekdaysTotal: metrics?.totalBusinessDays ?? 22,
+    businessDays: metrics?.totalBusinessDays ?? 22,
+    holidays: [],
+  };
 
-  const mgmt = useMemo(
-    () => (metrics ? buildOperationalManagementPlan(metrics, profile) : null),
-    [metrics, profile],
-  );
-
-  const scenarios = useMemo(
-    () => (metrics ? buildScenarioMatrix(metrics, profile) : []),
-    [metrics, profile],
-  );
-
-  const curve = useMemo(
-    () => (metrics ? buildProjectionCurve(metrics, profile) : []),
-    [metrics, profile],
-  );
-
-  if (!metrics || !mgmt) {
+  if (!metrics || !riskDetail) {
     return (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500">
         Nenhum plano cadastrado. Importe ou adicione uma mesa para calcular a gestão sadia.
@@ -126,11 +112,11 @@ export function RiskView({
     );
   }
 
+  const { mgmt, scenarios, curve, contractOptions, opsOptions, minPayoffForWinRate, ptsRange } =
+    riskDetail;
   const ideal = metrics.setup;
   const active = metrics.activeSetup;
   const maxC = metrics.plan.maxContracts || 1;
-  const contractOptions = buildDynamicContractOptions(ideal.contracts, maxC);
-  const opsOptions = buildDynamicOpsOptions(ideal.opsPerDay);
   const idealContractsPct = (ideal.contracts / maxC) * 100;
   const activeContractsPct = (active.contracts / maxC) * 100;
   const isCustomContracts = active.contracts !== ideal.contracts;
@@ -148,7 +134,6 @@ export function RiskView({
 
   const isNegativeExpectancy =
     !metrics.isViable || profile.winRatePct <= metrics.breakevenWinRatePct;
-  const minPayoffForWinRate = computeMinPayoffForWinRate(profile.winRatePct);
   const costPerOpRt = mgmt.noPartial.costPerOpRt;
 
   const checklist = [
@@ -170,7 +155,7 @@ export function RiskView({
     {
       label: 'Limite de perda realista em pontos por operação',
       ok: active.isRealisticPts,
-      detail: `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} brutos por operação (ideal ${formatPts(getHealthyPtsCeiling(metrics.effectiveAsset).minIdeal, metrics.effectiveAsset)} a ${formatPts(getHealthyPtsCeiling(metrics.effectiveAsset).ideal, metrics.effectiveAsset)})`,
+      detail: `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} brutos por operação (ideal ${formatPts(ptsRange.minIdeal, metrics.effectiveAsset)} a ${formatPts(ptsRange.ideal, metrics.effectiveAsset)})`,
     },
     {
       label: 'Respeita o stop diário da mesa',

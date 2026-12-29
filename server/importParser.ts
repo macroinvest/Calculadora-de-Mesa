@@ -1,48 +1,22 @@
-import type { AssetCode, DrawdownType, ExtractedPlanDraft, PropPlan } from '../types';
-import { slugifyPlanId } from './format';
-
-export const EXTERNAL_AI_PROMPT = `Analise o print da página de planos/promoção (ou o texto do regulamento) de uma mesa proprietária brasileira e retorne APENAS um JSON válido neste formato (sem texto extra):
-
-{
-  "plans": [
-    {
-      "firm": "Nome da Mesa",
-      "name": "Nome do Plano",
-      "category": "Ex: Sem Prazo, Direto, Black",
-      "asset": "WDO",
-      "fee": 330.00,
-      "feeFull": 550.00,
-      "coupon": "VIRADA40",
-      "discountLabel": "40% OFF",
-      "promoExpiresAt": "2027-01-31",
-      "activationFee": null,
-      "cashback": null,
-      "target": 1050,
-      "drawdown": 1200,
-      "ddType": "Estático",
-      "dailyStop": null,
-      "maxContracts": 10,
-      "minDays": null,
-      "maxDays": null,
-      "consistencyRule": "Ex: 30% ou Sem regra",
-      "newsRule": "Ex: Permitido ou Bloqueado 2min antes/depois",
-      "overnightRule": "Ex: Não permitido",
-      "closeTime": "17:45",
-      "payoutPct": 90,
-      "payoutNote": "Ex: 100% nos 3 primeiros meses",
-      "payoutDays": "Ex: D+5 ou Quinzenal",
-      "sourceUrl": "https://...",
-      "rulesUrl": "https://...",
-      "notes": "Resumo objetivo do plano",
-      "redFlags": ["Alertas importantes ou letras miúdas"]
-    }
-  ]
-}
-
-Use "Estático", "EOD (Fim do Dia)", "Trailing Intradiário" ou "A Confirmar" em ddType. Em asset, use "WDO" (para WDO, DOL, Dólar Futuro, Mini-Dólar, B3, Futuros B3 ou planos multiativo WIN/WDO), "WIN" (somente se exclusivo de Mini-Índice/Índice Futuro) ou "CUSTOM". Use null para valores não informados.`;
+import type { AssetCode, DrawdownType, ExtractedPlanDraft, PropPlan } from '../src/types';
+import { validatePublicHttpUrl } from './crawler';
 
 function stripAccents(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function slugifyPlanId(firm: string, name: string): string {
+  return stripAccents(`${firm}-${name}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
+function sanitizeOptionalUrl(val: unknown): string | undefined {
+  if (typeof val !== 'string' || !val.trim()) return undefined;
+  const check = validatePublicHttpUrl(val.trim());
+  return check.ok ? check.url.toString() : undefined;
 }
 
 function normalizeDrawdownType(val: unknown): DrawdownType {
@@ -57,32 +31,15 @@ export function normalizeAsset(val: unknown): AssetCode {
   const raw = stripAccents(String(val ?? '')).toUpperCase().trim();
   if (!raw) return 'WDO';
 
-  const hasWdoAlias =
-    /\b(WDO|DOL|DOLAR|MINI[-\s]?DOLAR|DOLAR\s*FUTURO|DOLARES)\b/.test(raw);
-  const hasWinAlias =
-    /\b(WIN|IND|INDICE|INDICES|MINI[-\s]?INDICE|IBOV|IBOVESPA)\b/.test(raw);
-  const hasB3Generic =
-    /\b(B3|BMF|BM&F|FUTUROS?|FUTUROS?\s*B3|MULTIASSET|MULTI[-\s]?ATIVO)\b/.test(raw);
+  const hasWdo = /\b(WDO|DOL|DOLAR|MINI[-\s]?DOLAR|DOLAR\s*FUTURO|DOLARES)\b/.test(raw);
+  const hasWin = /\b(WIN|IND|INDICE|INDICES|MINI[-\s]?INDICE|IBOV|IBOVESPA)\b/.test(raw);
+  const hasB3 = /\b(B3|BMF|BM&F|FUTUROS?|FUTUROS?\s*B3|MULTIASSET|MULTI[-\s]?ATIVO)\b/.test(raw);
 
-  // Explicit multi-asset or WDO/B3 futures default to WDO (base reference in MesaLab)
-  if (hasWdoAlias && hasWinAlias) return 'WDO';
-  if (hasWdoAlias) return 'WDO';
-  if (hasWinAlias) return 'WIN';
-  if (hasB3Generic) return 'WDO';
-  if (/\b(CUSTOM|OUTR\w*|PERSONALIZAD\w*|ACAO|ACOES|CRIPTO|FOREX|FX)\b/.test(raw)) {
-    return 'CUSTOM';
-  }
+  if (hasWdo || (hasWdo && hasWin)) return 'WDO';
+  if (hasWin) return 'WIN';
+  if (hasB3) return 'WDO';
+  if (/\b(CUSTOM|OUTR\w*|PERSONALIZAD\w*|ACAO|ACOES|CRIPTO|FOREX|FX)\b/.test(raw)) return 'CUSTOM';
   return 'WDO';
-}
-
-export function getAssetSearchAliases(asset: AssetCode): string {
-  if (asset === 'WDO') {
-    return 'wdo dol dolar dólar mini-dolar mini dolar dolar futuro dólar futuro b3 futuros b3 bmf bm&f';
-  }
-  if (asset === 'WIN') {
-    return 'win ind indice índice mini-indice mini indice indice futuro índice futuro ibov b3 futuros b3 bmf bm&f';
-  }
-  return 'custom personalizado outro';
 }
 
 function toNumberOrNull(val: unknown): number | null {
@@ -100,8 +57,7 @@ function toNumberOrNull(val: unknown): number | null {
 export function extractJsonFromText(raw: string): unknown {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : trimmed;
-  return JSON.parse(candidate);
+  return JSON.parse(fenced ? fenced[1].trim() : trimmed);
 }
 
 export function normalizeDrafts(payload: unknown): ExtractedPlanDraft[] {
@@ -114,11 +70,11 @@ export function normalizeDrafts(payload: unknown): ExtractedPlanDraft[] {
         : [];
 
   const drafts: ExtractedPlanDraft[] = [];
-  for (const item of arr) {
+  for (const item of arr.slice(0, 150)) {
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
-    const firm = String(obj.firm ?? '').trim();
-    const name = String(obj.name ?? '').trim();
+    const firm = String(obj.firm ?? '').trim().slice(0, 80);
+    const name = String(obj.name ?? '').trim().slice(0, 120);
     const target = toNumberOrNull(obj.target);
     const drawdown = toNumberOrNull(obj.drawdown);
     if (!firm || !name || target === null || target <= 0 || drawdown === null || drawdown <= 0) {
@@ -126,18 +82,18 @@ export function normalizeDrafts(payload: unknown): ExtractedPlanDraft[] {
     }
 
     const rawFlags = Array.isArray(obj.redFlags)
-      ? obj.redFlags.map((f) => String(f).trim()).filter(Boolean)
+      ? obj.redFlags.map((f) => String(f).trim().slice(0, 160)).filter(Boolean).slice(0, 8)
       : [];
 
     drafts.push({
       firm,
       name,
-      category: obj.category ? String(obj.category).trim() : undefined,
+      category: obj.category ? String(obj.category).trim().slice(0, 80) : undefined,
       asset: normalizeAsset(obj.asset),
       fee: toNumberOrNull(obj.fee),
       feeFull: toNumberOrNull(obj.feeFull),
-      coupon: obj.coupon ? String(obj.coupon).trim() : undefined,
-      discountLabel: obj.discountLabel ? String(obj.discountLabel).trim() : undefined,
+      coupon: obj.coupon ? String(obj.coupon).trim().slice(0, 40) : undefined,
+      discountLabel: obj.discountLabel ? String(obj.discountLabel).trim().slice(0, 40) : undefined,
       promoExpiresAt:
         typeof obj.promoExpiresAt === 'string' && /^\d{4}-\d{2}-\d{2}/.test(obj.promoExpiresAt)
           ? obj.promoExpiresAt.slice(0, 10)
@@ -148,19 +104,19 @@ export function normalizeDrafts(payload: unknown): ExtractedPlanDraft[] {
       drawdown,
       ddType: normalizeDrawdownType(obj.ddType),
       dailyStop: toNumberOrNull(obj.dailyStop),
-      maxContracts: Math.max(1, Math.round(toNumberOrNull(obj.maxContracts) ?? 10)),
+      maxContracts: Math.max(1, Math.min(1000, Math.round(toNumberOrNull(obj.maxContracts) ?? 10))),
       minDays: toNumberOrNull(obj.minDays),
       maxDays: toNumberOrNull(obj.maxDays),
-      consistencyRule: obj.consistencyRule ? String(obj.consistencyRule).trim() : undefined,
-      newsRule: obj.newsRule ? String(obj.newsRule).trim() : undefined,
-      overnightRule: obj.overnightRule ? String(obj.overnightRule).trim() : undefined,
-      closeTime: obj.closeTime ? String(obj.closeTime).trim() : undefined,
+      consistencyRule: obj.consistencyRule ? String(obj.consistencyRule).trim().slice(0, 120) : undefined,
+      newsRule: obj.newsRule ? String(obj.newsRule).trim().slice(0, 120) : undefined,
+      overnightRule: obj.overnightRule ? String(obj.overnightRule).trim().slice(0, 80) : undefined,
+      closeTime: obj.closeTime ? String(obj.closeTime).trim().slice(0, 30) : undefined,
       payoutPct: Math.min(100, Math.max(0, toNumberOrNull(obj.payoutPct) ?? 90)),
-      payoutNote: obj.payoutNote ? String(obj.payoutNote).trim() : undefined,
-      payoutDays: obj.payoutDays ? String(obj.payoutDays).trim() : undefined,
-      sourceUrl: obj.sourceUrl ? String(obj.sourceUrl).trim() : undefined,
-      rulesUrl: obj.rulesUrl ? String(obj.rulesUrl).trim() : undefined,
-      notes: obj.notes ? String(obj.notes).trim() : undefined,
+      payoutNote: obj.payoutNote ? String(obj.payoutNote).trim().slice(0, 160) : undefined,
+      payoutDays: obj.payoutDays ? String(obj.payoutDays).trim().slice(0, 80) : undefined,
+      sourceUrl: sanitizeOptionalUrl(obj.sourceUrl),
+      rulesUrl: sanitizeOptionalUrl(obj.rulesUrl),
+      notes: obj.notes ? String(obj.notes).trim().slice(0, 400) : undefined,
       redFlags: rawFlags,
     });
   }
@@ -175,9 +131,6 @@ export function findExistingMatchIndex(existing: PropPlan[], draft: { firm: stri
   );
 }
 
-/**
- * Upserts imported/extracted plans by firm + name (updates existing instead of duplicating).
- */
 export function upsertPlans(
   existing: PropPlan[],
   drafts: ExtractedPlanDraft[],
@@ -195,8 +148,8 @@ export function upsertPlans(
         ...prev,
         category: draft.category ?? prev.category,
         asset: draft.asset ?? prev.asset,
-        fee: draft.fee !== undefined ? draft.fee : prev.fee,
-        feeFull: draft.feeFull !== undefined ? draft.feeFull : prev.feeFull,
+        fee: draft.fee !== undefined && draft.fee !== null ? draft.fee : prev.fee,
+        feeFull: draft.feeFull !== undefined && draft.feeFull !== null ? draft.feeFull : prev.feeFull,
         coupon: draft.coupon ?? prev.coupon,
         discountLabel: draft.discountLabel ?? prev.discountLabel,
         promoExpiresAt: draft.promoExpiresAt ?? prev.promoExpiresAt,

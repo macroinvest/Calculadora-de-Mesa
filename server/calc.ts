@@ -1,16 +1,28 @@
 import type {
+  ApprovalCalendarSummary,
+  ApprovalHoliday,
   AssetCode,
+  CalculateResponse,
+  ClosestFeeEntry,
+  DynamicContractOption,
+  DynamicOpsOption,
+  FullHandScenario,
   HealthySetup,
+  IdealPlusClosestResult,
+  LeverageRangeRecommendation,
+  OperationalManagementPlan,
   PartialExitPlan,
+  PartialFullHandScenario,
   PlanFit,
   PlanFormat,
   PlanMetrics,
+  ProfileIncoherence,
   ProjectionPoint,
   PropPlan,
-  SpreadsheetAudit,
+  RiskDetailPayload,
   TraderProfile,
   Verdict,
-} from '../types';
+} from '../src/types';
 
 export const DEFAULT_TRADER_PROFILE: TraderProfile = {
   winRatePct: 70,
@@ -32,19 +44,63 @@ export const DEFAULT_TRADER_PROFILE: TraderProfile = {
   onlySimilarPlans: false,
   currentCapital: null,
   traderStage: 'consistente',
-  entryStyle: 'entrada_seca',
-  entryLotsCount: 3,
-  entryLevelStepPts: null,
   partialEnabled: true,
   partialPct: 50,
   partialTargetPts: null,
   moveStopToBreakeven: true,
 };
 
-export function getDefaultLevelStepPts(asset: AssetCode): number {
-  if (asset === 'WIN') return 50;
-  if (asset === 'WDO') return 1;
-  return 1;
+function clampNum(val: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function optionalNum(val: unknown, min: number, max: number): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const n = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(min, n));
+}
+
+export function sanitizeTraderProfile(raw: unknown): TraderProfile {
+  const src = raw && typeof raw === 'object' ? (raw as Partial<TraderProfile>) : {};
+  const asset: AssetCode =
+    src.asset === 'WIN' || src.asset === 'CUSTOM' || src.asset === 'WDO' ? src.asset : 'WDO';
+  const traderStage =
+    src.traderStage === 'estudo' || src.traderStage === 'profissional'
+      ? src.traderStage
+      : 'consistente';
+  const startDate =
+    typeof src.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(src.startDate.slice(0, 10))
+      ? src.startDate.slice(0, 10)
+      : null;
+
+  return {
+    winRatePct: clampNum(src.winRatePct, DEFAULT_TRADER_PROFILE.winRatePct, 1, 99),
+    payoff: clampNum(src.payoff, DEFAULT_TRADER_PROFILE.payoff, 0.1, 20),
+    businessDays: Math.round(clampNum(src.businessDays, DEFAULT_TRADER_PROFILE.businessDays, 1, 260)),
+    holidays: Math.round(clampNum(src.holidays, 0, 0, 60)),
+    approvalDays: Math.round(clampNum(src.approvalDays, DEFAULT_TRADER_PROFILE.approvalDays, 1, 365)),
+    startDate,
+    asset,
+    customPointValue: clampNum(src.customPointValue, 1, 0.01, 10000),
+    costPerContractWdo: clampNum(src.costPerContractWdo, DEFAULT_TRADER_PROFILE.costPerContractWdo, 0, 200),
+    costPerContractWin: clampNum(src.costPerContractWin, DEFAULT_TRADER_PROFILE.costPerContractWin, 0, 200),
+    costPerContractCustom: clampNum(src.costPerContractCustom, 1, 0, 200),
+    preferredContracts: optionalNum(src.preferredContracts, 1, 1000),
+    preferredOpsPerDay: optionalNum(src.preferredOpsPerDay, 1, 20),
+    currentContracts: optionalNum(src.currentContracts, 1, 1000),
+    desiredContracts: optionalNum(src.desiredContracts, 1, 1000),
+    monthlyIncomeGoal: optionalNum(src.monthlyIncomeGoal, 100, 10_000_000),
+    onlySimilarPlans: Boolean(src.onlySimilarPlans),
+    currentCapital: optionalNum(src.currentCapital, 100, 10_000_000),
+    traderStage,
+    partialEnabled: src.partialEnabled !== false,
+    partialPct: clampNum(src.partialPct, 50, 10, 90),
+    partialTargetPts: optionalNum(src.partialTargetPts, 0.5, 5000),
+    moveStopToBreakeven: src.moveStopToBreakeven !== false,
+  };
 }
 
 export function classifyPlanFormat(plan: PropPlan): { format: PlanFormat; label: string } {
@@ -53,7 +109,7 @@ export function classifyPlanFormat(plan: PropPlan): { format: PlanFormat; label:
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-  if (/\b(direto|remunerad|pular|imediato|instant)/.test(hay)) {
+  if (/\b(direto|remunerad|pular|imediato|instant|europass|veloz|fasttrack)/.test(hay)) {
     return { format: 'direto_remunerado', label: 'Simulador Remunerado / Direto' };
   }
   if (/\b(sem\s*prazo|ilimitad)/.test(hay)) {
@@ -83,15 +139,12 @@ export function getHealthyPtsCeiling(asset: AssetCode): {
   max: number;
 } {
   if (asset === 'WIN') return { minIdeal: 125, ideal: 200, max: 350 };
-  if (asset === 'WDO') return { minIdeal: 2.5, ideal: 4.0, max: 7.0 };
   return { minIdeal: 2.5, ideal: 4.0, max: 7.0 };
 }
 
 /**
- * Ideal contract sizing rule: 1 contract for every R$ 800,00 to R$ 1.000,00 of the
- * plan's overall profit target (meta geral), clamped to [1, maxContracts].
- * When no integer yields exactly [800, 1000] R$/ct (e.g. R$ 1.050 or R$ 1.500),
- * picks the integer whose R$/contract is closest to the [800, 1000] range.
+ * Ideal contract sizing: 1 contract for every R$ 800,00 to R$ 1.000,00 of the
+ * plan's overall target (meta geral), clamped to [1, maxContracts].
  */
 export function computeIdealContractRangeForTarget(
   target: number,
@@ -99,9 +152,7 @@ export function computeIdealContractRangeForTarget(
 ): { minContracts: number; maxContracts: number } {
   const safeMax = Math.max(1, Math.round(maxContracts || 1));
   const safeTarget = Math.max(0, target);
-  if (safeTarget <= 0) {
-    return { minContracts: 1, maxContracts: 1 };
-  }
+  if (safeTarget <= 0) return { minContracts: 1, maxContracts: 1 };
 
   const rawMin = Math.ceil(safeTarget / 1000);
   const rawMax = Math.floor(safeTarget / 800);
@@ -112,7 +163,6 @@ export function computeIdealContractRangeForTarget(
     return { minContracts: minC, maxContracts: maxC };
   }
 
-  // No exact integer inside [800, 1000] R$/ct: choose closest boundary integer
   const low = Math.max(1, Math.min(safeMax, rawMax));
   const high = Math.max(1, Math.min(safeMax, rawMin));
   const distToRange = (ct: number) => {
@@ -126,9 +176,8 @@ export function computeIdealContractRangeForTarget(
 }
 
 /**
- * Reserves a 10% safety buffer in business days so the profit target is always reached
- * at least 10% before the stipulated business-day deadline.
- * Example: 40 business days -> 36 target days (4d buffer); 20 -> 18 (2d); 22 -> 19 (3d).
+ * Reserves a 10% early safety buffer in B3 business days so the target is always
+ * reached at least 10% ahead of the stipulated deadline.
  */
 export function computeTargetBusinessDaysWithBuffer(
   totalBusinessDays: number,
@@ -136,24 +185,14 @@ export function computeTargetBusinessDaysWithBuffer(
 ): { totalBusinessDays: number; targetBusinessDays: number; bufferDays: number } {
   const safeTotal = Math.max(1, Math.round(totalBusinessDays));
   const safePct = Math.max(0, Math.min(50, bufferPct));
-  const targetBusinessDays = Math.max(
-    1,
-    Math.floor((safeTotal * (100 - safePct)) / 100),
-  );
-  const bufferDays = Math.max(0, safeTotal - targetBusinessDays);
+  const targetBusinessDays = Math.max(1, Math.floor((safeTotal * (100 - safePct)) / 100));
   return {
     totalBusinessDays: safeTotal,
     targetBusinessDays,
-    bufferDays,
+    bufferDays: Math.max(0, safeTotal - targetBusinessDays),
   };
 }
 
-/**
- * Exact mathematical formula correcting the spreadsheet's omitted payoff:
- *   Target = D_G * M - D_L * (M / payoff)
- *   M = Target / (D_G - D_L / payoff)
- *   S = M / payoff
- */
 export function computeExactDailyTargets(
   target: number,
   businessDays: number,
@@ -201,47 +240,9 @@ export function computeExactDailyTargets(
   };
 }
 
-/**
- * Minimum gross payoff (Gain / Loss) needed to break even (before fees) for a given win rate.
- * Example: 40% win rate -> (100 - 40) / 40 = 1.5 (1,5:1).
- */
 export function computeMinPayoffForWinRate(winRatePct: number): number {
   const safeWr = Math.min(99, Math.max(1, winRatePct));
   return (100 - safeWr) / safeWr;
-}
-
-/**
- * Audits the original LVL Grow spreadsheet formula flaw:
- *   legacyDailyTarget = (target / effectiveDays) * (1 + winRate) / winRate
- *   For target=1070, bd=22, wr=0.70, payoff=1.5 -> R$ 118,12 / R$ 78,74 -> R$ 1.299,29 (+21,4%)
- */
-export function computeSpreadsheetAudit(
-  target: number,
-  businessDays: number,
-  holidays: number,
-  winRatePct: number,
-  payoff: number,
-): SpreadsheetAudit {
-  const exact = computeExactDailyTargets(target, businessDays, holidays, winRatePct, payoff);
-  const effectiveDays = Math.max(1, Math.round(businessDays - holidays));
-  const wr = Math.min(0.99, Math.max(0.01, winRatePct / 100));
-  const avgPerDay = target / effectiveDays;
-  const legacyDailyTarget = (avgPerDay * (1 + wr)) / wr;
-  const legacyDailyStop = legacyDailyTarget / Math.max(0.1, payoff);
-  const legacyProjectedTotal = exact.daysGain * legacyDailyTarget - exact.daysLoss * legacyDailyStop;
-  const legacyDiffAmount = legacyProjectedTotal - target;
-  const legacyDiffPct = target > 0 ? (legacyDiffAmount / target) * 100 : 0;
-
-  return {
-    exactDailyTarget: exact.dailyTarget,
-    exactDailyStop: exact.dailyStop,
-    exactCheckTotal: exact.checkTotal,
-    legacyDailyTarget,
-    legacyDailyStop,
-    legacyProjectedTotal,
-    legacyDiffAmount,
-    legacyDiffPct,
-  };
 }
 
 export function buildSetupForConfig(
@@ -310,22 +311,6 @@ export function buildSetupForConfig(
   };
 }
 
-export interface DynamicContractOption {
-  contracts: number;
-  pctOfMax: number;
-  isIdeal: boolean;
-}
-
-export interface DynamicOpsOption {
-  ops: number;
-  isIdeal: boolean;
-}
-
-/**
- * Builds 3–4 contract presets centered around the ideal hand using ±20% steps
- * (minimum ±1 contract), clamped to [1, maxContracts], so both small plans (10 ct)
- * and large plans (275 ct) show meaningful buttons around the ideal hand.
- */
 export function buildDynamicContractOptions(
   idealContracts: number,
   maxContracts: number,
@@ -352,42 +337,25 @@ export function buildDynamicContractOptions(
     }
   }
 
-  const unique = Array.from(
+  return Array.from(
     new Set(rawCandidates.map((c) => Math.max(1, Math.min(safeMax, Math.round(c))))),
-  ).sort((a, b) => a - b);
-
-  return unique.map((contracts) => ({
-    contracts,
-    pctOfMax: (contracts / safeMax) * 100,
-    isIdeal: contracts === ideal,
-  }));
+  )
+    .sort((a, b) => a - b)
+    .map((contracts) => ({
+      contracts,
+      pctOfMax: (contracts / safeMax) * 100,
+      isIdeal: contracts === ideal,
+    }));
 }
 
-/**
- * Builds 3 ops/day presets centered around the ideal ops/day
- * (e.g., ideal 3 -> [2, 3, 4]; ideal 2 -> [1, 2, 3]; ideal 1 -> [1, 2, 3]).
- */
 export function buildDynamicOpsOptions(idealOps: number): DynamicOpsOption[] {
   const ideal = Math.max(1, Math.min(20, Math.round(idealOps || 1)));
-  const raw =
-    ideal <= 1
-      ? [1, 2, 3]
-      : [ideal - 1, ideal, Math.min(20, ideal + 1)];
-
-  const unique = Array.from(new Set(raw)).sort((a, b) => a - b);
-  return unique.map((ops) => ({
-    ops,
-    isIdeal: ops === ideal,
-  }));
+  const raw = ideal <= 1 ? [1, 2, 3] : [ideal - 1, ideal, Math.min(20, ideal + 1)];
+  return Array.from(new Set(raw))
+    .sort((a, b) => a - b)
+    .map((ops) => ({ ops, isIdeal: ops === ideal }));
 }
 
-/**
- * Finds the ideal healthy setup using the two core operational rules:
- * 1) Ideal contracts = 1 contract for every R$ 800,00 to R$ 1.000,00 of the plan's overall target (meta geral).
- * 2) Ideal ops/day = smallest integer ops/day (1..20) whose loss limit per op (without partial)
- *    lands between 2,5 and 4,0 pts on WDO (125 to 200 pts on WIN); falls back to the closest
- *    setup <= 4,0 pts if no integer pair falls strictly inside [2,5 ; 4,0].
- */
 export function findRecommendedHealthySetup(
   plan: PropPlan,
   dailyTarget: number,
@@ -404,7 +372,6 @@ export function findRecommendedHealthySetup(
   );
   const maxOpsSearch = 20;
 
-  // Pass 1: exact hit inside [2.5, 4.0] pts (WDO) / [125, 200] pts (WIN), preferring fewest ops & lowest contracts
   for (let ops = 1; ops <= maxOpsSearch; ops += 1) {
     for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
       const candidate = buildSetupForConfig(
@@ -418,16 +385,12 @@ export function findRecommendedHealthySetup(
         pointValue,
         costPerContractRt,
       );
-      if (
-        candidate.ptsPerOpStop >= minIdeal - 1e-9 &&
-        candidate.ptsPerOpStop <= ideal + 1e-9
-      ) {
+      if (candidate.ptsPerOpStop >= minIdeal - 1e-9 && candidate.ptsPerOpStop <= ideal + 1e-9) {
         return candidate;
       }
     }
   }
 
-  // Pass 2: if no integer pair lands strictly in [minIdeal, ideal], pick the closest setup <= ideal (preferring fewest ops & closest to minIdeal)
   let bestUnderIdeal: HealthySetup | null = null;
   for (let ops = 1; ops <= maxOpsSearch; ops += 1) {
     for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
@@ -443,20 +406,14 @@ export function findRecommendedHealthySetup(
         costPerContractRt,
       );
       if (candidate.ptsPerOpStop <= ideal + 1e-9) {
-        if (
-          !bestUnderIdeal ||
-          candidate.ptsPerOpStop > bestUnderIdeal.ptsPerOpStop + 1e-9
-        ) {
+        if (!bestUnderIdeal || candidate.ptsPerOpStop > bestUnderIdeal.ptsPerOpStop + 1e-9) {
           bestUnderIdeal = candidate;
         }
       }
     }
-    if (bestUnderIdeal) {
-      return bestUnderIdeal;
-    }
+    if (bestUnderIdeal) return bestUnderIdeal;
   }
 
-  // Fallback for extreme deadlines: maxContracts at maxOpsSearch
   return buildSetupForConfig(
     plan,
     maxContracts,
@@ -468,20 +425,6 @@ export function findRecommendedHealthySetup(
     pointValue,
     costPerContractRt,
   );
-}
-
-export interface ApprovalHoliday {
-  iso: string;
-  name: string;
-}
-
-export interface ApprovalCalendarSummary {
-  startDate: string;
-  endDate: string;
-  calendarDays: number;
-  weekdaysTotal: number;
-  businessDays: number;
-  holidays: ApprovalHoliday[];
 }
 
 function formatUtcIso(date: Date): string {
@@ -497,9 +440,6 @@ function addUtcDays(date: Date, days: number): Date {
   return next;
 }
 
-/**
- * Anonymous Gregorian algorithm (Computus) for Easter Sunday in UTC.
- */
 function computeEasterSundayUtc(year: number): Date {
   const a = year % 19;
   const b = Math.floor(year / 100);
@@ -513,17 +453,14 @@ function computeEasterSundayUtc(year: number): Date {
   const k = c % 4;
   const l = (32 + 2 * e + 2 * i - h - k) % 7;
   const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31); // 3 = March, 4 = April
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
   const day = ((h + l - 7 * m + 114) % 31) + 1;
   return new Date(Date.UTC(year, month - 1, day));
 }
 
-/**
- * Returns Brazilian national & B3 non-trading holidays for a given year.
- */
 export function getBrazilianB3Holidays(year: number): Map<string, string> {
   const easter = computeEasterSundayUtc(year);
-  const map = new Map<string, string>([
+  return new Map<string, string>([
     [`${year}-01-01`, 'Confraternização Universal'],
     [formatUtcIso(addUtcDays(easter, -48)), 'Carnaval (segunda)'],
     [formatUtcIso(addUtcDays(easter, -47)), 'Carnaval (terça)'],
@@ -540,21 +477,16 @@ export function getBrazilianB3Holidays(year: number): Map<string, string> {
     [`${year}-12-25`, 'Natal'],
     [`${year}-12-31`, 'Sem pregão B3 (31/12)'],
   ]);
-  return map;
 }
 
-/**
- * Counts B3 business days (Mon–Fri excluding Brazilian national & B3 holidays)
- * within an inclusive approval window starting at startDateIso for approvalDays calendar days.
- */
 export function computeApprovalBusinessDays(
   startDateIso: string,
   approvalDays: number,
 ): ApprovalCalendarSummary {
-  const safeDays = Math.max(1, Math.min(365, Math.round(approvalDays || 30)));
+  const safeDays = Math.max(1, Math.min(365, Math.round(approvalDays || 60)));
   const cleanIso = /^\d{4}-\d{2}-\d{2}$/.test(startDateIso.slice(0, 10))
     ? startDateIso.slice(0, 10)
-    : '2026-12-29';
+    : new Date().toISOString().slice(0, 10);
 
   const startDate = new Date(`${cleanIso}T00:00:00Z`);
   const holidayCache = new Map<number, Map<string, string>>();
@@ -579,9 +511,7 @@ export function computeApprovalBusinessDays(
     weekdaysTotal += 1;
     const iso = formatUtcIso(current);
     const holidayName = getYearMap(current.getUTCFullYear()).get(iso);
-    if (holidayName) {
-      holidays.push({ iso, name: holidayName });
-    }
+    if (holidayName) holidays.push({ iso, name: holidayName });
   }
 
   return {
@@ -601,30 +531,219 @@ export function daysBetweenIso(fromIso: string, toIso: string): number {
   return Math.max(0, Math.round((b - a) / (1000 * 60 * 60 * 24)));
 }
 
+export function getDefaultPartialPts(asset: AssetCode): number {
+  if (asset === 'WIN') return 150;
+  if (asset === 'WDO') return 3.0;
+  return 4.0;
+}
+
+export function computePartialExitPlan(
+  setup: HealthySetup,
+  asset: AssetCode,
+  pointValue: number,
+  profile: TraderProfile,
+): PartialExitPlan {
+  const totalContracts = Math.max(1, setup.contracts);
+  const available = totalContracts >= 2;
+  const partialPts =
+    profile.partialTargetPts !== null && profile.partialTargetPts > 0
+      ? profile.partialTargetPts
+      : getDefaultPartialPts(asset);
+
+  const grossDailyPerOp = (setup.dailyTarget + setup.dailyCostRt) / Math.max(1, setup.opsPerDay);
+  const fullStopCash = setup.dailyStop / Math.max(1, setup.opsPerDay);
+  const stopPts = setup.ptsPerOpStop;
+
+  if (!available) {
+    return {
+      available: false,
+      enabled: false,
+      totalContracts,
+      partialContracts: 0,
+      runnerContracts: totalContracts,
+      partialPts,
+      runnerPtsNeeded: setup.ptsPerOpTarget,
+      weightedAvgWinPts: setup.ptsPerOpTarget,
+      stopPts,
+      partialCash: 0,
+      runnerCash: grossDailyPerOp,
+      fullWinCash: grossDailyPerOp,
+      breakevenCash: 0,
+      fullStopCash,
+      effectivePayoffWithPartial: fullStopCash > 0 ? grossDailyPerOp / fullStopCash : 0,
+    };
+  }
+
+  const pct = Math.min(90, Math.max(10, profile.partialPct || 50)) / 100;
+  const partialContracts = Math.max(1, Math.min(totalContracts - 1, Math.round(totalContracts * pct)));
+  const runnerContracts = totalContracts - partialContracts;
+
+  const partialCash = partialContracts * partialPts * pointValue;
+  const remainingNeeded = grossDailyPerOp - partialCash;
+  const runnerPtsNeeded = Math.max(0.1, remainingNeeded / (runnerContracts * pointValue));
+  const runnerCash = runnerContracts * runnerPtsNeeded * pointValue;
+  const fullWinCash = partialCash + runnerCash;
+  const weightedAvgWinPts = (partialContracts * partialPts + runnerContracts * runnerPtsNeeded) / totalContracts;
+  const opCost = setup.dailyCostRt / Math.max(1, setup.opsPerDay);
+  const breakevenCash = profile.moveStopToBreakeven
+    ? partialCash - opCost
+    : partialCash - runnerContracts * stopPts * pointValue - opCost;
+
+  return {
+    available: true,
+    enabled: Boolean(profile.partialEnabled),
+    totalContracts,
+    partialContracts,
+    runnerContracts,
+    partialPts,
+    runnerPtsNeeded,
+    weightedAvgWinPts,
+    stopPts,
+    partialCash,
+    runnerCash,
+    fullWinCash,
+    breakevenCash,
+    fullStopCash,
+    effectivePayoffWithPartial: fullStopCash > 0 ? fullWinCash / fullStopCash : 0,
+  };
+}
+
+export function computePlanFit(
+  plan: PropPlan,
+  setup: HealthySetup,
+  profile: TraderProfile,
+): PlanFit {
+  const projectedMonthlyNet = plan.target * (Math.max(0, plan.payoutPct) / 100);
+  const targetContracts = profile.desiredContracts ?? profile.currentContracts;
+  const incomeGoal = profile.monthlyIncomeGoal;
+  const currentCapital = profile.currentCapital;
+  const capitalRatio =
+    currentCapital && currentCapital > 0 ? plan.drawdown / currentCapital : null;
+
+  if (!targetContracts && !incomeGoal && !currentCapital) {
+    return {
+      label: 'Compatível',
+      isSimilar: true,
+      projectedMonthlyNet,
+      reason: 'Sem filtro de porte ativo',
+      capitalRatio: null,
+    };
+  }
+
+  if (capitalRatio !== null && capitalRatio > 8) {
+    return {
+      label: 'Salto excessivo',
+      isSimilar: false,
+      projectedMonthlyNet,
+      capitalRatio,
+      reason: `Margem ${capitalRatio.toFixed(1).replace('.', ',')}x acima do seu capital (ideal ~3x)`,
+    };
+  }
+
+  let contractsOk = true;
+  let contractsDir: 'ok' | 'low' | 'high' = 'ok';
+  if (targetContracts && targetContracts > 0) {
+    const minCt = Math.max(1, Math.floor(targetContracts * 0.5));
+    const maxCt = Math.ceil(targetContracts * 1.5);
+    if (setup.contracts > maxCt) {
+      contractsOk = false;
+      contractsDir = 'high';
+    } else if (plan.maxContracts < targetContracts) {
+      contractsOk = false;
+      contractsDir = 'low';
+    } else if (setup.contracts < minCt && plan.target < 2000 && targetContracts >= 4) {
+      contractsOk = false;
+      contractsDir = 'low';
+    }
+  }
+
+  let incomeOk = true;
+  let incomeDir: 'ok' | 'low' | 'high' = 'ok';
+  if (incomeGoal && incomeGoal > 0) {
+    const ratio = projectedMonthlyNet / incomeGoal;
+    if (ratio < 0.5) {
+      incomeOk = false;
+      incomeDir = 'low';
+    } else if (ratio > 2.2) {
+      incomeOk = false;
+      incomeDir = 'high';
+    }
+  }
+
+  const capitalOk = capitalRatio === null || (capitalRatio >= 1.2 && capitalRatio <= 5.5);
+
+  if (contractsOk && incomeOk && capitalOk) {
+    const idealCapital = capitalRatio === null ? true : capitalRatio >= 1.5 && capitalRatio <= 4.5;
+    const tightIncome =
+      incomeGoal && incomeGoal > 0 ? Math.abs(projectedMonthlyNet / incomeGoal - 1) <= 0.35 : true;
+    const tightCt =
+      targetContracts && targetContracts > 0
+        ? Math.abs(setup.contracts - targetContracts) <= Math.max(1, Math.round(targetContracts * 0.35))
+        : true;
+
+    return {
+      label: idealCapital && tightIncome && tightCt ? 'Ideal' : 'Compatível',
+      isSimilar: true,
+      projectedMonthlyNet,
+      capitalRatio,
+      reason:
+        capitalRatio !== null && idealCapital
+          ? `Alavancagem ideal (${capitalRatio.toFixed(1).replace('.', ',')}x do seu capital)`
+          : tightIncome && tightCt
+            ? 'Aderente aos seus contratos e meta mensal'
+            : 'Faixa compatível com seu objetivo',
+    };
+  }
+
+  if (incomeDir === 'high' || contractsDir === 'high' || (capitalRatio !== null && capitalRatio > 5.5)) {
+    return {
+      label: 'Acima do porte',
+      isSimilar: false,
+      projectedMonthlyNet,
+      capitalRatio,
+      reason:
+        capitalRatio !== null && capitalRatio > 5.5
+          ? `Margem ${capitalRatio.toFixed(1).replace('.', ',')}x do seu capital (ideal ~3x)`
+          : contractsDir === 'high'
+            ? `Pede ${setup.contracts} ct no plano sadio`
+            : 'Meta muito acima do rendimento mensal informado',
+    };
+  }
+
+  return {
+    label: 'Abaixo do porte',
+    isSimilar: false,
+    projectedMonthlyNet,
+    capitalRatio,
+    reason:
+      capitalRatio !== null && capitalRatio < 1.2
+        ? 'Margem abaixo de 1,2x do seu capital atual'
+        : contractsDir === 'low'
+          ? `Limite da mesa (${plan.maxContracts} ct) abaixo do desejado`
+          : 'Meta abaixo do rendimento mensal informado',
+  };
+}
+
 export function evaluatePlan(
   plan: PropPlan,
   profile: TraderProfile,
-  referenceDateIso = '2026-12-28',
+  referenceDateIso = new Date().toISOString().slice(0, 10),
+  precomputedCalendar?: ApprovalCalendarSummary | null,
 ): PlanMetrics {
   const effectiveAsset: AssetCode = profile.asset;
-  const pointValue = getPointValue(
-    effectiveAsset,
-    plan.pointValue ?? profile.customPointValue,
-  );
+  const pointValue = getPointValue(effectiveAsset, plan.pointValue ?? profile.customPointValue);
   const costPerContractRt = getCostPerContract(effectiveAsset, profile);
 
   const calendarWindow =
-    profile.startDate && /^\d{4}-\d{2}-\d{2}$/.test(profile.startDate)
-      ? computeApprovalBusinessDays(profile.startDate, profile.approvalDays || 30)
-      : null;
+    precomputedCalendar !== undefined
+      ? precomputedCalendar
+      : profile.startDate && /^\d{4}-\d{2}-\d{2}$/.test(profile.startDate)
+        ? computeApprovalBusinessDays(profile.startDate, profile.approvalDays || 60)
+        : null;
 
   const rawBusinessDays = Math.max(
     1,
-    Math.round(
-      calendarWindow
-        ? calendarWindow.businessDays
-        : profile.businessDays - profile.holidays,
-    ),
+    Math.round(calendarWindow ? calendarWindow.businessDays : profile.businessDays - profile.holidays),
   );
   const { totalBusinessDays, targetBusinessDays, bufferDays } =
     computeTargetBusinessDaysWithBuffer(rawBusinessDays, 10);
@@ -678,9 +797,7 @@ export function evaluatePlan(
 
   const netDailyAfterPayout = exact.expectancyPerDay * (Math.max(0, plan.payoutPct) / 100);
   const daysToRecoverFee =
-    effectiveFee !== null && netDailyAfterPayout > 0
-      ? effectiveFee / netDailyAfterPayout
-      : null;
+    effectiveFee !== null && netDailyAfterPayout > 0 ? effectiveFee / netDailyAfterPayout : null;
 
   const discountPct =
     hasFee && plan.feeFull && plan.feeFull > (plan.fee as number)
@@ -693,7 +810,6 @@ export function evaluatePlan(
     plan.promoExpiresAt && plan.promoExpiresAt.slice(0, 10) < referenceDateIso.slice(0, 10),
   );
 
-  // Composite MesaLab Index (0..100) — Financial leverage weighted higher than Meta/DD
   let score = 46;
   const reasons: string[] = [];
 
@@ -701,7 +817,6 @@ export function evaluatePlan(
     score = 10;
     reasons.push('Expectativa matemática negativa para o acerto/payoff informados');
   } else {
-    // 1. Financial Leverage (Drawdown / Fee) — primary weight!
     if (leverageMultiple !== null) {
       const fmtLev = leverageMultiple.toFixed(1).replace('.', ',');
       if (leverageMultiple >= 15) {
@@ -723,7 +838,6 @@ export function evaluatePlan(
       reasons.push('Preço pendente de preenchimento');
     }
 
-    // 2. Target / Drawdown ratio (secondary weight)
     const fmtRatio = targetToDdRatio.toFixed(2).replace('.', ',');
     if (targetToDdRatio <= 0.75) {
       score += 10;
@@ -738,7 +852,6 @@ export function evaluatePlan(
       reasons.push(`Meta acima do drawdown (${fmtRatio}x)`);
     }
 
-    // 3. Capital step-up check (ideal = ~3x current margin/capital)
     if (profile.currentCapital && profile.currentCapital > 0) {
       const capRatio = plan.drawdown / profile.currentCapital;
       const fmtCap = capRatio.toFixed(1).replace('.', ',');
@@ -754,7 +867,6 @@ export function evaluatePlan(
       }
     }
 
-    // 4. Trader stage fit (Em estudo -> Sem Prazo | Profissional -> Simulador Remunerado)
     if (profile.traderStage === 'estudo') {
       if (planFormat === 'sem_prazo' || planFormat === 'avaliacao') {
         score += 8;
@@ -771,17 +883,13 @@ export function evaluatePlan(
         score -= 4;
         reasons.push('Sem prazo atrasa ganho p/ quem já é lucrativo');
       }
-    } else {
-      if (planFormat === 'direto_remunerado') score += 3;
-      else if (planFormat === 'sem_prazo') score += 3;
+    } else if (planFormat === 'direto_remunerado' || planFormat === 'sem_prazo') {
+      score += 3;
     }
 
-    // 5. Drawdown buffer (fôlego) & Healthy Risk
-    if (setup.folegoDays >= 18) {
-      score += 8;
-    } else if (setup.folegoDays >= 12) {
-      score += 4;
-    } else if (setup.folegoDays < 8) {
+    if (setup.folegoDays >= 18) score += 8;
+    else if (setup.folegoDays >= 12) score += 4;
+    else if (setup.folegoDays < 8) {
       score -= 10;
       reasons.push(`Fôlego apertado (${setup.folegoDays.toFixed(1).replace('.', ',')} stops)`);
     }
@@ -794,7 +902,6 @@ export function evaluatePlan(
       reasons.push('Exige muitos contratos ou risco diário alto');
     }
 
-    // 6. Regulation signals
     if (plan.ddType === 'Estático') score += 8;
     else if (plan.ddType === 'EOD (Fim do Dia)') score += 4;
     else if (plan.ddType === 'Trailing Intradiário') {
@@ -814,7 +921,6 @@ export function evaluatePlan(
   }
 
   const mesaLabScore = Math.max(0, Math.min(100, Math.round(score)));
-
   let verdict: Verdict = 'Avaliar';
   if (!hasFee || !exact.isViable) {
     verdict = !exact.isViable ? 'Arriscado' : 'Avaliar';
@@ -823,20 +929,6 @@ export function evaluatePlan(
   } else if (mesaLabScore < 50 || plan.ddType === 'Trailing Intradiário' || setup.healthLabel === 'Pesado') {
     verdict = 'Arriscado';
   }
-
-  const partialExit = computePartialExitPlan(
-    activeSetup,
-    effectiveAsset,
-    pointValue,
-    profile,
-  );
-
-  const fit = computePlanFit(
-    plan,
-    setup,
-    exact.effectiveDays,
-    profile,
-  );
 
   return {
     plan,
@@ -866,8 +958,8 @@ export function evaluatePlan(
     mesaLabScore,
     verdict,
     verdictReasons: reasons.slice(0, 3),
-    fit,
-    partialExit,
+    fit: computePlanFit(plan, setup, profile),
+    partialExit: computePartialExitPlan(activeSetup, effectiveAsset, pointValue, profile),
     reviewAgeDays,
     isReviewStale,
     isPromoExpired,
@@ -875,234 +967,11 @@ export function evaluatePlan(
   };
 }
 
-export function getDefaultPartialPts(asset: AssetCode): number {
-  if (asset === 'WIN') return 150;
-  if (asset === 'WDO') return 3.0;
-  return 4.0;
-}
-
-/**
- * Calculates a real partial-exit plan (parcial + mão final/runner) that still
- * reaches the exact daily net target + brokerage costs for the selected setup.
- */
-export function computePartialExitPlan(
-  setup: HealthySetup,
-  asset: AssetCode,
-  pointValue: number,
-  profile: TraderProfile,
-): PartialExitPlan {
-  const totalContracts = Math.max(1, setup.contracts);
-  const available = totalContracts >= 2;
-  const partialPts =
-    profile.partialTargetPts !== null && profile.partialTargetPts > 0
-      ? profile.partialTargetPts
-      : getDefaultPartialPts(asset);
-
-  const grossDailyPerOp = (setup.dailyTarget + setup.dailyCostRt) / Math.max(1, setup.opsPerDay);
-  const fullStopCash = setup.dailyStop / Math.max(1, setup.opsPerDay);
-  const stopPts = setup.ptsPerOpStop;
-
-  if (!available) {
-    return {
-      available: false,
-      enabled: false,
-      totalContracts,
-      partialContracts: 0,
-      runnerContracts: totalContracts,
-      partialPts,
-      runnerPtsNeeded: setup.ptsPerOpTarget,
-      weightedAvgWinPts: setup.ptsPerOpTarget,
-      stopPts,
-      partialCash: 0,
-      runnerCash: grossDailyPerOp,
-      fullWinCash: grossDailyPerOp,
-      breakevenCash: 0,
-      fullStopCash,
-      effectivePayoffWithPartial: fullStopCash > 0 ? grossDailyPerOp / fullStopCash : 0,
-    };
-  }
-
-  const pct = Math.min(90, Math.max(10, profile.partialPct || 50)) / 100;
-  const partialContracts = Math.max(1, Math.min(totalContracts - 1, Math.round(totalContracts * pct)));
-  const runnerContracts = totalContracts - partialContracts;
-
-  const partialCash = partialContracts * partialPts * pointValue;
-  const remainingNeeded = grossDailyPerOp - partialCash;
-  const runnerPtsNeeded = Math.max(0.1, remainingNeeded / (runnerContracts * pointValue));
-  const runnerCash = runnerContracts * runnerPtsNeeded * pointValue;
-  const fullWinCash = partialCash + runnerCash;
-  const weightedAvgWinPts = (partialContracts * partialPts + runnerContracts * runnerPtsNeeded) / totalContracts;
-
-  // If trader moves stop to entry (0x0) after partial fills, a reversal keeps the partial gain minus round-trip op cost
-  const opCost = setup.dailyCostRt / Math.max(1, setup.opsPerDay);
-  const breakevenCash = profile.moveStopToBreakeven
-    ? partialCash - opCost
-    : partialCash - runnerContracts * stopPts * pointValue - opCost;
-
-  return {
-    available: true,
-    enabled: Boolean(profile.partialEnabled),
-    totalContracts,
-    partialContracts,
-    runnerContracts,
-    partialPts,
-    runnerPtsNeeded,
-    weightedAvgWinPts,
-    stopPts,
-    partialCash,
-    runnerCash,
-    fullWinCash,
-    breakevenCash,
-    fullStopCash,
-    effectivePayoffWithPartial: fullStopCash > 0 ? fullWinCash / fullStopCash : 0,
-  };
-}
-
-/**
- * Classifies how closely a plan matches the trader's current/desired contracts
- * and monthly income goal so only similar plans are compared together.
- */
-export function computePlanFit(
-  plan: PropPlan,
-  setup: HealthySetup,
-  effectiveDays: number,
-  profile: TraderProfile,
-): PlanFit {
-  // Base monthly net on the plan's actual target payout so changing evaluation days (e.g. 22 -> 30)
-  // does not artificially shrink a firm's monthly potential and hide plans like LVL Apex.
-  void effectiveDays;
-  const projectedMonthlyNet = plan.target * (Math.max(0, plan.payoutPct) / 100);
-  const targetContracts = profile.desiredContracts ?? profile.currentContracts;
-  const incomeGoal = profile.monthlyIncomeGoal;
-  const currentCapital = profile.currentCapital;
-  const capitalRatio =
-    currentCapital && currentCapital > 0 ? plan.drawdown / currentCapital : null;
-
-  if (!targetContracts && !incomeGoal && !currentCapital) {
-    return {
-      label: 'Compatível',
-      isSimilar: true,
-      projectedMonthlyNet,
-      reason: 'Sem filtro de porte ativo',
-      capitalRatio: null,
-    };
-  }
-
-  // Rule of 3x: avoid taking R$ 50.000 margin when trading R$ 1.000 today (> 8x = Salto excessivo)
-  if (capitalRatio !== null && capitalRatio > 8) {
-    return {
-      label: 'Salto excessivo',
-      isSimilar: false,
-      projectedMonthlyNet,
-      capitalRatio,
-      reason: `Margem ${capitalRatio.toFixed(1).replace('.', ',')}x acima do seu capital (ideal ~3x)`,
-    };
-  }
-
-  let contractsOk = true;
-  let contractsDir: 'ok' | 'low' | 'high' = 'ok';
-  if (targetContracts && targetContracts > 0) {
-    const minCt = Math.max(1, Math.floor(targetContracts * 0.5));
-    const maxCt = Math.ceil(targetContracts * 1.5);
-    if (setup.contracts > maxCt) {
-      contractsOk = false;
-      contractsDir = 'high';
-    } else if (plan.maxContracts < targetContracts) {
-      contractsOk = false;
-      contractsDir = 'low';
-    } else if (setup.contracts < minCt && plan.target < 2000 && targetContracts >= 4) {
-      contractsOk = false;
-      contractsDir = 'low';
-    }
-  }
-
-  let incomeOk = true;
-  let incomeDir: 'ok' | 'low' | 'high' = 'ok';
-  if (incomeGoal && incomeGoal > 0) {
-    const ratio = projectedMonthlyNet / incomeGoal;
-    if (ratio < 0.5) {
-      incomeOk = false;
-      incomeDir = 'low';
-    } else if (ratio > 2.2) {
-      incomeOk = false;
-      incomeDir = 'high';
-    }
-  }
-
-  const capitalOk = capitalRatio === null || (capitalRatio >= 1.2 && capitalRatio <= 5.5);
-
-  if (contractsOk && incomeOk && capitalOk) {
-    const idealCapital =
-      capitalRatio === null ? true : capitalRatio >= 1.5 && capitalRatio <= 4.5;
-    const tightIncome =
-      incomeGoal && incomeGoal > 0
-        ? Math.abs(projectedMonthlyNet / incomeGoal - 1) <= 0.35
-        : true;
-    const tightCt =
-      targetContracts && targetContracts > 0
-        ? Math.abs(setup.contracts - targetContracts) <= Math.max(1, Math.round(targetContracts * 0.35))
-        : true;
-
-    return {
-      label: idealCapital && tightIncome && tightCt ? 'Ideal' : 'Compatível',
-      isSimilar: true,
-      projectedMonthlyNet,
-      capitalRatio,
-      reason:
-        capitalRatio !== null && idealCapital
-          ? `Alavancagem ideal (${capitalRatio.toFixed(1).replace('.', ',')}x do seu capital)`
-          : tightIncome && tightCt
-            ? 'Aderente aos seus contratos e meta mensal'
-            : 'Faixa compatível com seu objetivo',
-    };
-  }
-
-  if (incomeDir === 'high' || contractsDir === 'high' || (capitalRatio !== null && capitalRatio > 5.5)) {
-    return {
-      label: 'Acima do porte',
-      isSimilar: false,
-      projectedMonthlyNet,
-      capitalRatio,
-      reason:
-        capitalRatio !== null && capitalRatio > 5.5
-          ? `Margem ${capitalRatio.toFixed(1).replace('.', ',')}x do seu capital (ideal ~3x)`
-          : contractsDir === 'high'
-            ? `Pede ${setup.contracts} ct no plano sadio`
-            : 'Meta muito acima do rendimento mensal informado',
-    };
-  }
-
-  return {
-    label: 'Abaixo do porte',
-    isSimilar: false,
-    projectedMonthlyNet,
-    capitalRatio,
-    reason:
-      capitalRatio !== null && capitalRatio < 1.2
-        ? `Margem abaixo de 1,2x do seu capital atual`
-        : contractsDir === 'low'
-          ? `Limite da mesa (${plan.maxContracts} ct) abaixo do desejado`
-          : 'Meta abaixo do rendimento mensal informado',
-  };
-}
-
-export interface ProfileIncoherence {
-  kind: 'too_many_contracts' | 'income_too_high';
-  message: string;
-  suggestedIncome: number;
-  suggestedContracts: number;
-}
-
-/**
- * Detects obvious mismatches between desired/current contracts and monthly income goal
- * (e.g. 10 contracts on WDO seeking only R$ 1.000/month, or 1 contract seeking R$ 10.000/month).
- */
 export function detectProfileIncoherence(profile: TraderProfile): ProfileIncoherence | null {
   const contracts = profile.desiredContracts ?? profile.currentContracts;
   const income = profile.monthlyIncomeGoal;
   if (!contracts || contracts <= 0 || !income || income <= 0) return null;
 
-  // Conservative monthly capacity per contract (after costs, ~1000/ct on WDO/WIN baseline)
   const expectedPerContract = profile.asset === 'WIN' ? 900 : 1000;
   const expectedLow = contracts * expectedPerContract * 0.5;
   const expectedHigh = contracts * expectedPerContract * 2.5;
@@ -1112,7 +981,7 @@ export function detectProfileIncoherence(profile: TraderProfile): ProfileIncoher
   if (income < expectedLow && contracts >= 3) {
     return {
       kind: 'too_many_contracts',
-      message: `${contracts} contratos é muito alto para R$ ${income.toLocaleString('pt-BR')}/mês — isso pode esconder planos de entrada (como a LVL). Para esse rendimento, ${suggestedContracts} ${suggestedContracts === 1 ? 'contrato basta' : 'contratos bastam'}; com ${contracts} ct, o retorno compatível parte de ~R$ ${suggestedIncome.toLocaleString('pt-BR')}/mês.`,
+      message: `${contracts} contratos é muito alto para R$ ${income.toLocaleString('pt-BR')}/mês — isso pode esconder planos de entrada. Para esse rendimento, ${suggestedContracts} ${suggestedContracts === 1 ? 'contrato basta' : 'contratos bastam'}; com ${contracts} ct, o retorno compatível parte de ~R$ ${suggestedIncome.toLocaleString('pt-BR')}/mês.`,
       suggestedIncome,
       suggestedContracts,
     };
@@ -1130,27 +999,10 @@ export function detectProfileIncoherence(profile: TraderProfile): ProfileIncoher
   return null;
 }
 
-export interface LeverageRangeRecommendation {
-  minDrawdown: number;
-  maxDrawdown: number;
-  idealDrawdown: number;
-  basis: 'capital' | 'income' | 'contracts' | 'default';
-  basisLabel: string;
-  multiplierLabel: string;
-  explanation: string;
-  recommendedFormat: PlanFormat;
-  recommendedFormatLabel: string;
-  formatExplanation: string;
-}
-
 function roundToStep(value: number, step = 500): number {
   return Math.max(step, Math.round(value / step) * step);
 }
 
-/**
- * Computes the recommended maximum drawdown (stop máximo da mesa) range in R$
- * before showing market plans, using the 3x current-capital rule as primary anchor.
- */
 export function computeRecommendedLeverageRange(
   profile: TraderProfile,
 ): LeverageRangeRecommendation {
@@ -1188,7 +1040,8 @@ export function computeRecommendedLeverageRange(
       basis: 'capital',
       basisLabel: `Baseado na sua margem atual (R$ ${cap.toLocaleString('pt-BR')})`,
       multiplierLabel: `${minMult.toFixed(1).replace('.', ',')}× a ${maxMult.toFixed(1).replace('.', ',')}× o seu capital`,
-      explanation: `Alavancar cerca de 3× o que você já opera hoje amplia seu potencial financeiro sem gerar o salto emocional de pegar uma mesa gigante (ex.: R$ 50.000 operando R$ 1.000).`,
+      explanation:
+        'Alavancar cerca de 3× o que você já opera hoje amplia seu potencial financeiro sem gerar o salto emocional de pegar uma mesa gigante.',
       recommendedFormat,
       recommendedFormatLabel,
       formatExplanation,
@@ -1252,7 +1105,7 @@ export function computeRecommendedLeverageRange(
   };
 }
 
-export function buildScenarioMatrix(metrics: PlanMetrics, profile: TraderProfile): HealthySetup[] {
+export function buildScenarioMatrix(metrics: PlanMetrics): HealthySetup[] {
   const { plan, setup, exactDailyTarget, exactDailyStop, effectiveDays, effectiveAsset, pointValue, costPerContractRt } =
     metrics;
   const maxC = Math.max(1, plan.maxContracts || 1);
@@ -1260,8 +1113,6 @@ export function buildScenarioMatrix(metrics: PlanMetrics, profile: TraderProfile
   const dynamicOps = buildDynamicOpsOptions(setup.opsPerDay);
 
   const candidates: Array<{ contracts: number; ops: number }> = [];
-
-  // Include ideal setup & its neighboring contract sizes and ops/day
   for (const opt of dynamicContracts) {
     candidates.push({ contracts: opt.contracts, ops: setup.opsPerDay });
   }
@@ -1271,20 +1122,16 @@ export function buildScenarioMatrix(metrics: PlanMetrics, profile: TraderProfile
     }
   }
 
-  // Keep a small-hand baseline if ideal is much larger, plus firm limit reference
   if (setup.contracts > 3) {
     candidates.unshift({ contracts: Math.max(1, Math.round(setup.contracts * 0.5)), ops: setup.opsPerDay });
   } else {
     candidates.unshift({ contracts: 1, ops: 1 });
-    if (maxC >= 5) {
-      candidates.push({ contracts: 5, ops: 2 });
-    }
+    if (maxC >= 5) candidates.push({ contracts: 5, ops: 2 });
   }
   if (maxC > 5) {
     candidates.push({ contracts: maxC, ops: Math.max(2, setup.opsPerDay) });
   }
 
-  // Deduplicate clamped contract counts
   const seen = new Set<string>();
   const rows: HealthySetup[] = [];
   for (const c of candidates) {
@@ -1306,7 +1153,6 @@ export function buildScenarioMatrix(metrics: PlanMetrics, profile: TraderProfile
       ),
     );
   }
-  void profile;
   return rows;
 }
 
@@ -1325,16 +1171,8 @@ export function buildProjectionCurve(
   const eCons = exp(wrCons);
 
   const pts: ProjectionPoint[] = [
-    {
-      day: 0,
-      base: 0,
-      optimistic: 0,
-      conservative: 0,
-      target: metrics.plan.target,
-      ddFloor: -metrics.plan.drawdown,
-    },
+    { day: 0, base: 0, optimistic: 0, conservative: 0, target: metrics.plan.target, ddFloor: -metrics.plan.drawdown },
   ];
-
   for (let d = 1; d <= days; d += 1) {
     pts.push({
       day: d,
@@ -1349,36 +1187,11 @@ export function buildProjectionCurve(
 }
 
 export function pickBestRecommendation(all: PlanMetrics[]): PlanMetrics | null {
-  const eligible = all.filter(
-    (m) =>
-      m.plan.fee !== null &&
-      m.plan.fee !== undefined &&
-      m.isViable &&
-      !m.plan.isSpreadsheetRef,
-  );
+  const eligible = all.filter((m) => m.plan.fee !== null && m.plan.fee !== undefined && m.isViable);
   if (eligible.length === 0) return all[0] ?? null;
-  const sorted = [...eligible].sort((a, b) => b.mesaLabScore - a.mesaLabScore);
-  return sorted[0];
+  return [...eligible].sort((a, b) => b.mesaLabScore - a.mesaLabScore)[0];
 }
 
-export interface ClosestFeeEntry {
-  metrics: PlanMetrics;
-  feeDiff: number | null;
-}
-
-export interface IdealPlusClosestResult {
-  ideal: PlanMetrics | null;
-  closestByFee: ClosestFeeEntry[];
-  combined: PlanMetrics[];
-  idealIsInRange: boolean;
-}
-
-/**
- * Selects the #1 ideal plan inside the trader's recommended Stop Máximo range
- * (falling back to the overall best plan if no plan falls inside the range)
- * plus the `closestCount` market plans whose investment fee (valor pago) is
- * closest to the ideal plan's fee.
- */
 export function selectIdealAndClosestByFee(
   all: PlanMetrics[],
   range: Pick<LeverageRangeRecommendation, 'minDrawdown' | 'maxDrawdown'>,
@@ -1391,10 +1204,7 @@ export function selectIdealAndClosestByFee(
   const inRange = all.filter(
     (m) => m.plan.drawdown >= range.minDrawdown && m.plan.drawdown <= range.maxDrawdown,
   );
-  const inRangePriced = inRange.filter(
-    (m) => m.plan.fee !== null && m.plan.fee !== undefined && !m.plan.isSpreadsheetRef,
-  );
-
+  const inRangePriced = inRange.filter((m) => m.plan.fee !== null && m.plan.fee !== undefined);
   const idealPool = inRangePriced.length > 0 ? inRangePriced : inRange.length > 0 ? inRange : all;
   const ideal = pickBestRecommendation(idealPool);
   if (!ideal) {
@@ -1404,13 +1214,8 @@ export function selectIdealAndClosestByFee(
   const idealIsInRange =
     ideal.plan.drawdown >= range.minDrawdown && ideal.plan.drawdown <= range.maxDrawdown;
   const anchorFee = ideal.plan.fee;
-
   const candidates = all.filter(
-    (m) =>
-      m.plan.id !== ideal.plan.id &&
-      !m.plan.isSpreadsheetRef &&
-      m.plan.fee !== null &&
-      m.plan.fee !== undefined,
+    (m) => m.plan.id !== ideal.plan.id && m.plan.fee !== null && m.plan.fee !== undefined,
   );
 
   let picked: ClosestFeeEntry[];
@@ -1423,13 +1228,10 @@ export function selectIdealAndClosestByFee(
         return b.mesaLabScore - a.mesaLabScore;
       })
       .slice(0, closestCount)
-      .map((metrics) => ({
-        metrics,
-        feeDiff: (metrics.plan.fee as number) - anchorFee,
-      }));
+      .map((metrics) => ({ metrics, feeDiff: (metrics.plan.fee as number) - anchorFee }));
   } else {
     picked = all
-      .filter((m) => m.plan.id !== ideal.plan.id && !m.plan.isSpreadsheetRef)
+      .filter((m) => m.plan.id !== ideal.plan.id)
       .sort((a, b) => b.mesaLabScore - a.mesaLabScore)
       .slice(0, closestCount)
       .map((metrics) => ({ metrics, feeDiff: null }));
@@ -1443,148 +1245,6 @@ export function selectIdealAndClosestByFee(
   };
 }
 
-export interface PriceLevelEntry {
-  levelIndex: number;
-  contracts: number;
-  offsetPts: number;
-  examplePrice: number;
-}
-
-export interface PriceLevelLadder {
-  stepPts: number;
-  zoneSpreadPts: number; // distance from 1st level to last level
-  avgPriceOffsetPts: number; // weighted average price offset from 1st level
-  exampleBasePrice: number;
-  exampleAvgPrice: number;
-  exampleStopPrice: number;
-  exampleTargetPrice: number;
-  stopAfterLastLotPts: number; // remaining room beyond the last filled level before stop
-  fitsInsideStop: boolean;
-  levels: PriceLevelEntry[];
-}
-
-export interface FullHandScenario {
-  available: boolean;
-  contracts: number;
-  opsPerDay: number;
-  lotDistribution: number[]; // e.g. [2] for entrada seca, [2, 2, 2] for 3 price levels
-  dailyCostRt: number; // total daily fees (contracts * opsPerDay * costPerContractRt)
-  costPerOpRt: number;
-  dailyGainGross: number; // dailyGainNet + dailyCostRt
-  dailyLossGross: number; // max(0, dailyLossNet - dailyCostRt) — always < dailyGainGross when payoff >= 1
-  feesExceedStop: boolean;
-  cashPerOpTargetNet: number;
-  cashPerOpTargetGross: number;
-  cashPerOpStopNet: number;
-  cashPerOpStopGross: number;
-  ptsPerOpTarget: number; // gross points needed per op to hit net target
-  ptsPerOpStop: number; // gross stop points per op so net loss stays within limit
-  ddRiskPctPerDay: number;
-  folegoDays: number;
-  priceLadder: PriceLevelLadder | null;
-}
-
-export interface PartialFullHandScenario extends FullHandScenario {
-  partialPlan: PartialExitPlan;
-}
-
-export interface OperationalManagementPlan {
-  dailyGainNet: number;
-  dailyGainGross: number;
-  dailyLossNet: number;
-  dailyLossGross: number;
-  dailyCostRt: number;
-  feesExceedStop: boolean;
-  firmDailyStop: number | null;
-  withinFirmDailyStop: boolean;
-  ddRiskPctPerDay: number;
-  folegoDays: number;
-  opsPerDay: number;
-  entryStyle: 'entrada_seca' | 'distribui_lotes';
-  entryLotsCount: number;
-  entryLevelStepPts: number;
-  partialEnabled: boolean;
-  noPartial: FullHandScenario;
-  withPartial: PartialFullHandScenario;
-}
-
-/**
- * Splits a full hand across N scale-in lots in ascending order (lighter first entry,
- * heavier final lot when indivisible — e.g. 4 contracts in 3 lots -> [1, 1, 2]).
- */
-export function distributeContractsAcrossLots(totalContracts: number, lotsCount: number): number[] {
-  const ct = Math.max(1, Math.round(totalContracts));
-  const lots = Math.max(1, Math.min(ct, Math.round(lotsCount)));
-  const base = Math.floor(ct / lots);
-  const remainder = ct % lots;
-  const dist: number[] = [];
-  for (let i = 0; i < lots; i += 1) {
-    // Put remainder on the later entries so the trader enters lighter and scales in
-    const add = i >= lots - remainder ? 1 : 0;
-    dist.push(base + add);
-  }
-  return dist;
-}
-
-/**
- * Computes an illustrative price-level ladder (e.g. 2 ct @ 5.000,00, 2 ct @ 5.001,00, 2 ct @ 5.002,00)
- * showing weighted average price (PM), stop price, target price, and whether the zone fits inside the stop.
- */
-export function computePriceLevelLadder(
-  lots: number[],
-  stepPts: number,
-  ptsStopFromAvg: number,
-  ptsTargetFromAvg: number,
-  asset: AssetCode,
-): PriceLevelLadder {
-  const cleanStep = Math.max(asset === 'WIN' ? 5 : 0.5, stepPts);
-  const exampleBasePrice = asset === 'WIN' ? 130000 : asset === 'WDO' ? 5000 : 100;
-
-  let totalCt = 0;
-  let weightedOffsetSum = 0;
-  const levels: PriceLevelEntry[] = lots.map((contracts, idx) => {
-    const offsetPts = idx * cleanStep;
-    totalCt += contracts;
-    weightedOffsetSum += contracts * offsetPts;
-    return {
-      levelIndex: idx + 1,
-      contracts,
-      offsetPts,
-      examplePrice: exampleBasePrice + offsetPts,
-    };
-  });
-
-  const zoneSpreadPts = Math.max(0, (levels.length - 1) * cleanStep);
-  const avgPriceOffsetPts = totalCt > 0 ? weightedOffsetSum / totalCt : 0;
-  const exampleAvgPrice = exampleBasePrice + avgPriceOffsetPts;
-  // Example shown on scaling into resistance (5.000 -> 5.001 -> 5.002):
-  // stop sits above PM (exampleAvgPrice + ptsStopFromAvg), target sits below PM (exampleAvgPrice - ptsTargetFromAvg).
-  const exampleStopPrice = exampleAvgPrice + ptsStopFromAvg;
-  const exampleTargetPrice = exampleAvgPrice - ptsTargetFromAvg;
-  const stopAfterLastLotPts = ptsStopFromAvg - (zoneSpreadPts - avgPriceOffsetPts);
-
-  return {
-    stepPts: cleanStep,
-    zoneSpreadPts,
-    avgPriceOffsetPts,
-    exampleBasePrice,
-    exampleAvgPrice,
-    exampleStopPrice,
-    exampleTargetPrice,
-    stopAfterLastLotPts,
-    fitsInsideStop: stopAfterLastLotPts > 0.01,
-    levels,
-  };
-}
-
-/**
- * Builds the daily operational management table for Gestão Sadia:
- * - Meta de gain diário (líquido + bruto na tela somando taxas)
- * - Limite de perda diário (bruto na tela descontando taxas para que o líquido respeite o limite — mesmo em payoff 1:1!)
- * - X contratos por operação de mão cheia sem parcial
- * - Y contratos de mão cheia com parcial
- * respecting entrada seca vs distribui lotes por nível de preço and partial exits.
- */
 export function buildOperationalManagementPlan(
   metrics: PlanMetrics,
   profile: TraderProfile,
@@ -1601,15 +1261,9 @@ export function buildOperationalManagementPlan(
   } = metrics;
 
   const maxC = Math.max(1, plan.maxContracts || 1);
-  const entryStyle = profile.entryStyle ?? 'entrada_seca';
-  const entryLotsCount = Math.max(2, Math.min(5, Math.round(profile.entryLotsCount || 3)));
-  const entryLevelStepPts =
-    profile.entryLevelStepPts && profile.entryLevelStepPts > 0
-      ? profile.entryLevelStepPts
-      : getDefaultLevelStepPts(effectiveAsset);
   const opsPerDay = Math.max(1, activeSetup.opsPerDay);
 
-  const buildHandMetrics = (contracts: number, lots: number[]): FullHandScenario => {
+  const buildHandMetrics = (contracts: number): FullHandScenario => {
     const setup = buildSetupForConfig(
       plan,
       contracts,
@@ -1623,10 +1277,6 @@ export function buildOperationalManagementPlan(
     );
     const dailyCostRt = contracts * opsPerDay * costPerContractRt;
     const costPerOpRt = contracts * costPerContractRt;
-
-    // Crucial fee adjustment:
-    // Gain day needs MORE gross on screen (net + fees) so net hits target.
-    // Loss day allows LESS gross on screen (net - fees) so net loss (gross + fees) stays within daily stop!
     const dailyGainGross = exactDailyTarget + dailyCostRt;
     const rawDailyLossGross = exactDailyStop - dailyCostRt;
     const feesExceedStop = rawDailyLossGross <= 0;
@@ -1636,27 +1286,12 @@ export function buildOperationalManagementPlan(
     const cashPerOpTargetGross = dailyGainGross / opsPerDay;
     const cashPerOpStopNet = exactDailyStop / opsPerDay;
     const cashPerOpStopGross = dailyLossGross / opsPerDay;
-
     const denom = contracts * pointValue;
-    const ptsPerOpTarget = denom > 0 ? cashPerOpTargetGross / denom : 0;
-    const ptsPerOpStop = denom > 0 ? cashPerOpStopGross / denom : 0;
-
-    const priceLadder =
-      entryStyle === 'distribui_lotes' && lots.length > 1
-        ? computePriceLevelLadder(
-            lots,
-            entryLevelStepPts,
-            ptsPerOpStop,
-            ptsPerOpTarget,
-            effectiveAsset,
-          )
-        : null;
 
     return {
       available: true,
       contracts,
       opsPerDay,
-      lotDistribution: lots,
       dailyCostRt,
       costPerOpRt,
       dailyGainGross,
@@ -1666,49 +1301,22 @@ export function buildOperationalManagementPlan(
       cashPerOpTargetGross,
       cashPerOpStopNet,
       cashPerOpStopGross,
-      ptsPerOpTarget,
-      ptsPerOpStop,
+      ptsPerOpTarget: denom > 0 ? cashPerOpTargetGross / denom : 0,
+      ptsPerOpStop: denom > 0 ? cashPerOpStopGross / denom : 0,
       ddRiskPctPerDay: setup.ddRiskPctPerDay,
       folegoDays: setup.folegoDays,
-      priceLadder,
     };
   };
 
-  // Contracts for full hand without partial
-  const minNoPartialCt =
-    entryStyle === 'distribui_lotes' && profile.preferredContracts === null
-      ? Math.min(maxC, Math.max(activeSetup.contracts, entryLotsCount))
-      : activeSetup.contracts;
-  const contractsNoPartial = Math.max(1, Math.min(maxC, minNoPartialCt));
+  const contractsNoPartial = Math.max(1, Math.min(maxC, activeSetup.contracts));
+  const noPartial = buildHandMetrics(contractsNoPartial);
 
-  const noPartialLots =
-    entryStyle === 'distribui_lotes'
-      ? distributeContractsAcrossLots(contractsNoPartial, entryLotsCount)
-      : [contractsNoPartial];
-
-  const noPartial = buildHandMetrics(contractsNoPartial, noPartialLots);
-
-  // Contracts for full hand with partial (requires >= 2 contracts)
   const canPartial = maxC >= 2;
-  const minPartialBase =
-    entryStyle === 'distribui_lotes' ? Math.max(2, entryLotsCount) : 2;
   const contractsWithPartial = canPartial
-    ? Math.min(
-        maxC,
-        profile.preferredContracts !== null
-          ? Math.max(2, activeSetup.contracts)
-          : Math.max(minPartialBase, contractsNoPartial),
-      )
+    ? Math.min(maxC, Math.max(2, contractsNoPartial))
     : 1;
+  const withPartialBase = buildHandMetrics(contractsWithPartial);
 
-  const withPartialLots =
-    entryStyle === 'distribui_lotes'
-      ? distributeContractsAcrossLots(contractsWithPartial, entryLotsCount)
-      : [contractsWithPartial];
-
-  const withPartialBase = buildHandMetrics(contractsWithPartial, withPartialLots);
-
-  // Feed fee-adjusted gross targets into partial exit plan so 1st exit + runner hit gross gain and stop respects gross loss
   const setupForPartial: HealthySetup = {
     ...buildSetupForConfig(
       plan,
@@ -1727,28 +1335,16 @@ export function buildOperationalManagementPlan(
     ptsPerOpStop: withPartialBase.ptsPerOpStop,
   };
 
-  const partialPlan = computePartialExitPlan(
-    setupForPartial,
-    effectiveAsset,
-    pointValue,
-    { ...profile, partialEnabled: true },
-  );
+  const partialPlan = computePartialExitPlan(setupForPartial, effectiveAsset, pointValue, {
+    ...profile,
+    partialEnabled: true,
+  });
 
   const withPartial: PartialFullHandScenario = {
     ...withPartialBase,
     available: canPartial,
     ptsPerOpTarget: partialPlan.weightedAvgWinPts,
     ptsPerOpStop: partialPlan.stopPts,
-    priceLadder:
-      entryStyle === 'distribui_lotes' && withPartialLots.length > 1
-        ? computePriceLevelLadder(
-            withPartialLots,
-            entryLevelStepPts,
-            partialPlan.stopPts,
-            partialPlan.weightedAvgWinPts,
-            effectiveAsset,
-          )
-        : null,
     partialPlan,
   };
 
@@ -1768,13 +1364,69 @@ export function buildOperationalManagementPlan(
     ddRiskPctPerDay: activeModeScenario.ddRiskPctPerDay,
     folegoDays: activeModeScenario.folegoDays,
     opsPerDay,
-    entryStyle,
-    entryLotsCount,
-    entryLevelStepPts,
     partialEnabled: Boolean(profile.partialEnabled),
     noPartial,
     withPartial,
   };
 }
 
+/**
+ * Single backend orchestrator that computes everything the frontend needs
+ * in one fast server pass (calendar, all plan evaluations, recommendation,
+ * leverage range, incoherence warnings, and full Gestão Sadia details).
+ */
+export function computeWorkspaceEvaluation(
+  plans: PropPlan[],
+  rawProfile: Partial<TraderProfile>,
+  selectedPlanId: string | null | undefined,
+  referenceDateIso = new Date().toISOString().slice(0, 10),
+): CalculateResponse {
+  const profile = sanitizeTraderProfile(rawProfile);
+  const effectiveStartDate = profile.startDate || referenceDateIso;
+  const calendarSummary = computeApprovalBusinessDays(effectiveStartDate, profile.approvalDays);
+  const calendarForEval = profile.startDate ? calendarSummary : null;
 
+  const validPlans = plans.filter(
+    (p) => p && typeof p.id === 'string' && Number.isFinite(p.target) && p.target > 0 && Number.isFinite(p.drawdown) && p.drawdown > 0,
+  );
+
+  const metricsList = validPlans.map((plan) =>
+    evaluatePlan(plan, profile, referenceDateIso, calendarForEval),
+  );
+
+  const leverageRange = computeRecommendedLeverageRange(profile);
+  const idealPlusClosest = selectIdealAndClosestByFee(metricsList, leverageRange, 2);
+  const recommendedPlanId = idealPlusClosest.ideal?.plan.id ?? metricsList[0]?.plan.id ?? '';
+  const effectivePlanId =
+    selectedPlanId && metricsList.some((m) => m.plan.id === selectedPlanId)
+      ? selectedPlanId
+      : recommendedPlanId;
+
+  const selectedMetrics = metricsList.find((m) => m.plan.id === effectivePlanId) ?? null;
+  const selectedRiskDetail: RiskDetailPayload | null = selectedMetrics
+    ? {
+        planId: selectedMetrics.plan.id,
+        mgmt: buildOperationalManagementPlan(selectedMetrics, profile),
+        scenarios: buildScenarioMatrix(selectedMetrics),
+        curve: buildProjectionCurve(selectedMetrics, profile),
+        contractOptions: buildDynamicContractOptions(
+          selectedMetrics.setup.contracts,
+          selectedMetrics.plan.maxContracts || 1,
+        ),
+        opsOptions: buildDynamicOpsOptions(selectedMetrics.setup.opsPerDay),
+        minPayoffForWinRate: computeMinPayoffForWinRate(profile.winRatePct),
+        ptsRange: getHealthyPtsCeiling(selectedMetrics.effectiveAsset),
+      }
+    : null;
+
+  return {
+    calendarSummary,
+    metricsList,
+    recommendedPlanId,
+    selectedPlanId: effectivePlanId,
+    leverageRange,
+    idealPlusClosest,
+    profileIncoherence: detectProfileIncoherence(profile),
+    selectedRiskDetail,
+  };
+}

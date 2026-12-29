@@ -163,7 +163,6 @@ export function PlanEditorModal({ open, initialPlan, onClose, onSave }: PlanEdit
         .map((s) => s.trim())
         .filter(Boolean),
       isEstimate: form.isEstimate,
-      isSpreadsheetRef: initialPlan?.isSpreadsheetRef,
       ddBase: initialPlan?.ddBase,
       ddBonus: initialPlan?.ddBonus,
     };
