@@ -192,6 +192,8 @@ export interface PlanMetrics {
   effectiveAsset: AssetCode;
   pointValue: number;
   costPerContractRt: number;
+  totalBusinessDays: number;
+  bufferBusinessDays: number;
   effectiveDays: number;
   daysGain: number;
   daysLoss: number;

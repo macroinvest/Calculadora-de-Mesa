@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_TRADER_PROFILE,
+  buildDynamicContractOptions,
+  buildDynamicOpsOptions,
   buildOperationalManagementPlan,
   computeApprovalBusinessDays,
   computeExactDailyTargets,
+  computeIdealContractRangeForTarget,
+  computeMinPayoffForWinRate,
   computePriceLevelLadder,
   computeRecommendedLeverageRange,
   computeSpreadsheetAudit,
+  computeTargetBusinessDaysWithBuffer,
   detectProfileIncoherence,
   distributeContractsAcrossLots,
   evaluatePlan,
@@ -49,7 +54,7 @@ test('Negative expectancy setup is flagged as non-viable', () => {
   assert.equal(exact.breakevenWinRatePct, 50);
 });
 
-test('Healthy setup prefers lowest contracts and 1-2 ops/day for WDO', () => {
+test('Healthy setup uses 1 contract per R$ 800–1.000 target and ops/day targeting stop in 2.5–4.0 pts on WDO', () => {
   const plan: PropPlan = {
     id: 'lvl-start',
     firm: 'LVL Trading',
@@ -63,10 +68,14 @@ test('Healthy setup prefers lowest contracts and 1-2 ops/day for WDO', () => {
     payoutPct: 100,
     reviewedAt: '2026-12-28',
   };
+  // dailyStop = 63.64 -> ops=2 gives (63.64 - 4.4) / 20 = 2.962 pts (inside 2.5–4.0 pts)
   const setup = findRecommendedHealthySetup(plan, 95.45, 63.64, 22, 'WDO', 10, 2.2);
   assert.equal(setup.contracts, 1);
   assert.equal(setup.opsPerDay, 2);
-  assert.ok(setup.ptsPerOpTarget <= 6.0);
+  assert.ok(
+    setup.ptsPerOpStop >= 2.5 && setup.ptsPerOpStop <= 4.0,
+    `Expected stop in [2.5, 4.0] pts, got ${setup.ptsPerOpStop}`,
+  );
   assert.equal(setup.healthLabel, 'Sadio');
   assert.ok(setup.folegoDays >= 18);
 });
@@ -373,17 +382,23 @@ test('distributeContractsAcrossLots and buildOperationalManagementPlan compute e
     reviewedAt: '2026-12-28',
   };
 
-  // Entrada seca + sem parcial
+  // Entrada seca + sem parcial (payoff 1.5:1 explicit)
   const profileSeca = {
     ...DEFAULT_TRADER_PROFILE,
+    payoff: 1.5,
+    costPerContractWdo: 2.2,
     entryStyle: 'entrada_seca' as const,
     partialEnabled: false,
   };
   const mSeca = evaluatePlan(growth, profileSeca, '2026-12-28');
   const mgmtSeca = buildOperationalManagementPlan(mSeca, profileSeca);
 
-  assert.ok(Math.abs(mgmtSeca.dailyGainNet - 309.09) < 0.05);
-  assert.ok(Math.abs(mgmtSeca.dailyLossNet - 206.06) < 0.05);
+  // 22 business days with 10% early buffer -> 19 target days -> denom 9.5 -> 3400 / 9.5 = 357.89 / 238.60
+  assert.equal(mSeca.totalBusinessDays, 22);
+  assert.equal(mSeca.effectiveDays, 19);
+  assert.equal(mSeca.bufferBusinessDays, 3);
+  assert.ok(Math.abs(mgmtSeca.dailyGainNet - 357.89) < 0.05);
+  assert.ok(Math.abs(mgmtSeca.dailyLossNet - 238.6) < 0.05);
   assert.ok(mgmtSeca.dailyGainGross > mgmtSeca.dailyGainNet);
   assert.ok(mgmtSeca.dailyLossGross < mgmtSeca.dailyLossNet);
   assert.equal(mgmtSeca.entryStyle, 'entrada_seca');
@@ -496,8 +511,217 @@ test('computeApprovalBusinessDays counts B3 trading days and deducts year-end an
     startDate: '2026-12-29',
     approvalDays: 30,
   });
-  assert.equal(m.effectiveDays, 20);
+  // 20 B3 business days -> 10% early target = 18 business days (2d buffer)
+  assert.equal(m.totalBusinessDays, 20);
+  assert.equal(m.bufferBusinessDays, 2);
+  assert.equal(m.effectiveDays, 18);
 });
 
+test('New DEFAULT_TRADER_PROFILE defaults match 70% / 1:1 / 60d / WDO / R$ 2,50', () => {
+  assert.equal(DEFAULT_TRADER_PROFILE.winRatePct, 70);
+  assert.equal(DEFAULT_TRADER_PROFILE.payoff, 1);
+  assert.equal(DEFAULT_TRADER_PROFILE.approvalDays, 60);
+  assert.equal(DEFAULT_TRADER_PROFILE.asset, 'WDO');
+  assert.equal(DEFAULT_TRADER_PROFILE.costPerContractWdo, 2.5);
+});
 
+test('computeMinPayoffForWinRate and non-viable 40%/50% at 1:1 payoff', () => {
+  assert.ok(Math.abs(computeMinPayoffForWinRate(40) - 1.5) < 1e-6);
+  assert.ok(Math.abs(computeMinPayoffForWinRate(50) - 1.0) < 1e-6);
+  assert.ok(Math.abs(computeMinPayoffForWinRate(70) - 30 / 70) < 1e-6);
 
+  const exact40 = computeExactDailyTargets(1050, 40, 0, 40, 1);
+  assert.equal(exact40.isViable, false);
+  assert.equal(exact40.breakevenWinRatePct, 50);
+
+  const exact50 = computeExactDailyTargets(1050, 40, 0, 50, 1);
+  assert.equal(exact50.isViable, false);
+  assert.equal(exact50.breakevenWinRatePct, 50);
+});
+
+test('Catalog planos.json v2 contains all LVL Trading plan variants with unique IDs', async () => {
+  const fs = await import('node:fs');
+  const raw = fs.readFileSync('public/planos.json', 'utf-8');
+  const catalog = JSON.parse(raw) as { schemaVersion: number; plans: PropPlan[] };
+  assert.equal(catalog.schemaVersion, 2);
+
+  const ids = catalog.plans.map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length, 'Duplicate plan IDs found');
+
+  const lvlPlans = catalog.plans.filter((p) => p.firm === 'LVL Trading');
+  assert.equal(lvlPlans.length, 22); // 1 planilha + 5 sem prazo + 5 30d + 5 60d + 6 FastTrack
+  assert.equal(lvlPlans.filter((p) => p.category === 'Sem Prazo').length, 5);
+  assert.equal(lvlPlans.filter((p) => p.category === '30 dias').length, 5);
+  assert.equal(lvlPlans.filter((p) => p.category === '60 dias').length, 5);
+  assert.equal(lvlPlans.filter((p) => p.category === 'FastTrack (Sem Avaliação)').length, 6);
+});
+
+test('buildDynamicContractOptions generates percentage steps around ideal hand (e.g. 8%, 10%, 12%)', () => {
+  // User's exact example: 15 ct = 10% of 150 -> [12 (8%), 15 (10% ideal), 18 (12%)]
+  const opts150 = buildDynamicContractOptions(15, 150);
+  assert.deepEqual(
+    opts150.map((o) => o.contracts),
+    [12, 15, 18],
+  );
+  assert.deepEqual(
+    opts150.map((o) => Math.round(o.pctOfMax)),
+    [8, 10, 12],
+  );
+  assert.deepEqual(
+    opts150.map((o) => o.isIdeal),
+    [false, true, false],
+  );
+
+  // Large account: 28 ct of 275 -> [22, 28 (ideal), 34]
+  const opts275 = buildDynamicContractOptions(28, 275);
+  assert.deepEqual(
+    opts275.map((o) => o.contracts),
+    [22, 28, 34],
+  );
+  assert.equal(opts275[1].isIdeal, true);
+  assert.ok(Math.abs(opts275[0].pctOfMax - 8.0) < 0.05);
+
+  // Small account: 1 ct of 10 -> [1 (ideal), 2, 3]
+  const opts10 = buildDynamicContractOptions(1, 10);
+  assert.deepEqual(
+    opts10.map((o) => o.contracts),
+    [1, 2, 3],
+  );
+  assert.equal(opts10[0].isIdeal, true);
+});
+
+test('buildDynamicOpsOptions centers presets around ideal ops/day', () => {
+  assert.deepEqual(
+    buildDynamicOpsOptions(3).map((o) => [o.ops, o.isIdeal]),
+    [
+      [2, false],
+      [3, true],
+      [4, false],
+    ],
+  );
+  assert.deepEqual(
+    buildDynamicOpsOptions(2).map((o) => [o.ops, o.isIdeal]),
+    [
+      [1, false],
+      [2, true],
+      [3, false],
+    ],
+  );
+  assert.deepEqual(
+    buildDynamicOpsOptions(1).map((o) => [o.ops, o.isIdeal]),
+    [
+      [1, true],
+      [2, false],
+      [3, false],
+    ],
+  );
+});
+
+test('Ideal contract rule (1 ct per R$ 800–1.000 target) and stop in 2.5–4.0 pts/op work across all account sizes', () => {
+  assert.deepEqual(computeIdealContractRangeForTarget(1050, 10), { minContracts: 1, maxContracts: 1 });
+  assert.deepEqual(computeIdealContractRangeForTarget(3400, 30), { minContracts: 4, maxContracts: 4 });
+  assert.deepEqual(computeIdealContractRangeForTarget(6550, 50), { minContracts: 7, maxContracts: 8 });
+  assert.deepEqual(computeIdealContractRangeForTarget(13300, 100), { minContracts: 14, maxContracts: 16 });
+  assert.deepEqual(computeIdealContractRangeForTarget(22250, 150), { minContracts: 23, maxContracts: 27 });
+  assert.deepEqual(computeIdealContractRangeForTarget(50000, 275), { minContracts: 50, maxContracts: 62 });
+  assert.deepEqual(computeIdealContractRangeForTarget(50000, 20), { minContracts: 20, maxContracts: 20 });
+
+  const baseProfile = {
+    ...DEFAULT_TRADER_PROFILE,
+    winRatePct: 70,
+    payoff: 1,
+    startDate: '2026-12-29',
+    approvalDays: 60,
+    asset: 'WDO' as const,
+    costPerContractWdo: 2.5,
+    preferredContracts: null,
+    preferredOpsPerDay: null,
+  };
+
+  // Growth: Target 3.400 -> 4 ct (R$ 850/ct); 36 target days -> 2 op/d (stop 2.70 pts in [2.5, 4.0])
+  const growth: PropPlan = {
+    id: 'lvl-growth-rule',
+    firm: 'LVL Trading',
+    name: 'Growth',
+    asset: 'WDO',
+    fee: 560,
+    target: 3400,
+    drawdown: 3840,
+    ddType: 'Estático',
+    maxContracts: 30,
+    payoutPct: 100,
+    reviewedAt: '2026-12-29',
+  };
+  const mGrowth = evaluatePlan(growth, baseProfile);
+  assert.equal(mGrowth.totalBusinessDays, 40);
+  assert.equal(mGrowth.bufferBusinessDays, 4);
+  assert.equal(mGrowth.effectiveDays, 36);
+  assert.equal(mGrowth.setup.contracts, 4);
+  assert.equal(mGrowth.setup.opsPerDay, 2);
+  assert.ok(
+    mGrowth.setup.ptsPerOpStop >= 2.5 && mGrowth.setup.ptsPerOpStop <= 4.0,
+    `Expected stop in [2.5, 4.0] pts, got ${mGrowth.setup.ptsPerOpStop}`,
+  );
+  assert.equal(mGrowth.setup.healthLabel, 'Sadio');
+
+  // With 2:1 payoff on Growth, stop is small enough for 1 op/d (fallback <= 4.0 pts)
+  const mGrowth2to1 = evaluatePlan(growth, { ...baseProfile, payoff: 2 });
+  assert.equal(mGrowth2to1.setup.contracts, 4);
+  assert.equal(mGrowth2to1.setup.opsPerDay, 1);
+  assert.ok(mGrowth2to1.setup.ptsPerOpStop <= 4.0);
+  assert.equal(mGrowth2to1.setup.healthLabel, 'Sadio');
+
+  // FastTrack Absolute: Target 50.000 -> 50 ct (R$ 1.000/ct); 36 target days -> 2 op/d (stop 3.22 pts in [2.5, 4.0])
+  const absolute: PropPlan = {
+    id: 'lvl-ft-absolute',
+    firm: 'LVL Trading',
+    name: 'FastTrack Absolute',
+    category: 'FastTrack (Sem Avaliação)',
+    asset: 'WDO',
+    fee: 4860,
+    target: 50000,
+    drawdown: 50000,
+    ddType: 'Estático',
+    maxContracts: 275,
+    payoutPct: 100,
+    reviewedAt: '2026-12-29',
+  };
+  const mAbs = evaluatePlan(absolute, baseProfile);
+  assert.equal(mAbs.totalBusinessDays, 40);
+  assert.equal(mAbs.effectiveDays, 36);
+  assert.equal(mAbs.setup.contracts, 50);
+  assert.equal(mAbs.setup.opsPerDay, 2);
+  assert.ok(
+    mAbs.setup.ptsPerOpStop >= 2.5 && mAbs.setup.ptsPerOpStop <= 4.0,
+    `Expected stop in [2.5, 4.0] pts, got ${mAbs.setup.ptsPerOpStop}`,
+  );
+  assert.equal(mAbs.setup.healthLabel, 'Sadio');
+});
+
+test('computeTargetBusinessDaysWithBuffer always reserves at least 10% of business days', () => {
+  assert.deepEqual(computeTargetBusinessDaysWithBuffer(40), {
+    totalBusinessDays: 40,
+    targetBusinessDays: 36,
+    bufferDays: 4,
+  });
+  assert.deepEqual(computeTargetBusinessDaysWithBuffer(20), {
+    totalBusinessDays: 20,
+    targetBusinessDays: 18,
+    bufferDays: 2,
+  });
+  assert.deepEqual(computeTargetBusinessDaysWithBuffer(22), {
+    totalBusinessDays: 22,
+    targetBusinessDays: 19,
+    bufferDays: 3,
+  });
+  assert.deepEqual(computeTargetBusinessDaysWithBuffer(50), {
+    totalBusinessDays: 50,
+    targetBusinessDays: 45,
+    bufferDays: 5,
+  });
+  assert.deepEqual(computeTargetBusinessDaysWithBuffer(1), {
+    totalBusinessDays: 1,
+    targetBusinessDays: 1,
+    bufferDays: 0,
+  });
+});

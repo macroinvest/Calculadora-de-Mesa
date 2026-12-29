@@ -440,6 +440,35 @@ function newestIsoDate(a?: string, b?: string): string | undefined {
   return a >= b ? a : b;
 }
 
+function resolveRulesHubUrl(existingUrl: string, incomingUrl: string, plansUrl: string): string {
+  const cleanExisting = existingUrl.trim();
+  const cleanIncoming = incomingUrl.trim();
+  if (!cleanIncoming) return cleanExisting;
+  if (!cleanExisting || (plansUrl && cleanExisting === plansUrl && cleanIncoming !== plansUrl)) {
+    return cleanIncoming;
+  }
+  if (cleanExisting === cleanIncoming) return cleanExisting;
+
+  try {
+    const a = new URL(cleanExisting);
+    const b = new URL(cleanIncoming);
+    if (a.origin !== b.origin) return cleanExisting;
+    const segsA = a.pathname.split('/').filter(Boolean);
+    const segsB = b.pathname.split('/').filter(Boolean);
+    if (
+      segsA.length >= 2 &&
+      segsB.length >= 2 &&
+      segsA[0].toLowerCase() === segsB[0].toLowerCase() &&
+      /regulam|regra|termo/i.test(segsA[0])
+    ) {
+      return `${a.origin}/${segsA[0]}`;
+    }
+  } catch {
+    // Keep existing URL on parse error
+  }
+  return cleanExisting;
+}
+
 /**
  * Merges firm URL pairs from the current catalog plans and user-saved sources
  * so each researched firm can be listed and re-crawled with 1 click using its 2 URLs.
@@ -459,11 +488,7 @@ export function mergeFirmSources(
     const planRules = plan.rulesUrl?.trim() || '';
 
     const plansUrl = existing?.plansUrl || planSource;
-    // Prefer a dedicated rules URL distinct from plansUrl when available
-    let rulesUrl = existing?.rulesUrl || planRules;
-    if (planRules && plansUrl && planRules !== plansUrl && (!rulesUrl || rulesUrl === plansUrl)) {
-      rulesUrl = planRules;
-    }
+    const rulesUrl = resolveRulesHubUrl(existing?.rulesUrl || '', planRules, plansUrl);
 
     byKey.set(key, {
       firm: existing?.firm || firm,

@@ -184,3 +184,43 @@ test('mergeFirmSources combines catalog plans and saved URLs with planCount and 
   assert.equal(merged[1].planCount, 0);
   assert.equal(merged[1].lastUpdatedAt, '2026-12-27');
 });
+
+test('mergeFirmSources collapses multiple sub-regulation paths to the common /regulamento hub', () => {
+  const samplePlans = [
+    {
+      id: 'lvl-start',
+      firm: 'LVL Trading',
+      name: 'Start',
+      asset: 'WDO',
+      fee: 330,
+      target: 1050,
+      drawdown: 1200,
+      ddType: 'A Confirmar',
+      maxContracts: 10,
+      payoutPct: 100,
+      sourceUrl: 'https://lvltrading.com.br/planos',
+      rulesUrl: 'https://lvltrading.com.br/regulamento/avaliacao',
+      reviewedAt: '2026-12-29',
+    },
+    {
+      id: 'lvl-ft-start',
+      firm: 'LVL Trading',
+      name: 'FastTrack Start',
+      asset: 'WDO',
+      fee: 490,
+      target: 1200,
+      drawdown: 1200,
+      ddType: 'A Confirmar',
+      maxContracts: 10,
+      payoutPct: 90,
+      sourceUrl: 'https://lvltrading.com.br/planos',
+      rulesUrl: 'https://lvltrading.com.br/regulamento/fasttrack',
+      reviewedAt: '2026-12-29',
+    },
+  ] as PropPlan[];
+
+  const merged = mergeFirmSources(samplePlans, []);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].rulesUrl, 'https://lvltrading.com.br/regulamento');
+});
+

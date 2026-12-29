@@ -301,9 +301,9 @@ export function CatalogView({
 
   const handleExportCatalog = () => {
     const payload: CatalogFile = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       updatedAt: new Date().toISOString().slice(0, 10),
-      sourceNote: 'Exportado do MesaLab. Substitua public/planos.json no seu repositório para atualizar todos os usuários.',
+      sourceNote: 'Exportado da Calculadora de Mesa. Substitua public/planos.json no seu repositório para atualizar todos os usuários.',
       plans,
     };
     downloadJson('planos.json', payload);
@@ -314,7 +314,7 @@ export function CatalogView({
   };
 
   const handleExportBackup = () => {
-    downloadJson(`mesalab-backup-${new Date().toISOString().slice(0, 10)}.json`, {
+    downloadJson(`calculadora-de-mesa-backup-${new Date().toISOString().slice(0, 10)}.json`, {
       exportedAt: new Date().toISOString(),
       profile,
       plans,
@@ -644,7 +644,7 @@ export function CatalogView({
               <h2>Robô coletor da mesa (2 URLs)</h2>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Pesquise uma nova mesa ou ajuste os 2 endereços antes de atualizar. O robô navega pelas páginas, cruza regras com preços e exibe tudo para sua revisão antes de salvar.
+              Pesquise uma nova mesa ou ajuste os 2 endereços antes de atualizar. Quando a URL 2 é um hub de regulamentos (ex.: <span className="font-mono text-xs">/regulamento</span>), o robô segue até 2 sub-regulamentos automaticamente (como Avaliação e FastTrack). Sites com abas em JavaScript podem não expor todos os preços no HTML — se faltar alguma aba, use <strong>Importar por print ou texto</strong>.
             </p>
           </div>
           <div className="flex items-center gap-3">

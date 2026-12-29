@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 interface NumericInputProps {
+  id?: string;
   value: number;
   onChange: (next: number) => void;
   min?: number;
@@ -14,7 +15,7 @@ interface NumericInputProps {
 
 function formatInputValue(value: number): string {
   if (!Number.isFinite(value)) return '';
-  return String(value);
+  return String(value).replace('.', ',');
 }
 
 function parseLocaleNumber(raw: string): number | null {
@@ -29,6 +30,7 @@ function parseLocaleNumber(raw: string): number | null {
  * values (e.g. "65" or "30") without clamping mid-keystroke.
  */
 export function NumericInput({
+  id,
   value,
   onChange,
   min,
@@ -68,6 +70,7 @@ export function NumericInput({
 
   return (
     <input
+      id={id}
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
       data-step={step}

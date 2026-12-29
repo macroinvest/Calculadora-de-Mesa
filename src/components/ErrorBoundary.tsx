@@ -39,7 +39,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('MesaLab ErrorBoundary:', error, info.componentStack);
+    console.error('Calculadora de Mesa ErrorBoundary:', error, info.componentStack);
   }
 
   handleReset = () => {

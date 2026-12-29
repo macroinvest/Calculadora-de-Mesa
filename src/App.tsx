@@ -19,7 +19,7 @@ import {
   isLvlPlan,
 } from './lib/access';
 import { upsertPlans } from './lib/importParser';
-import { formatDateBR } from './lib/format';
+import { formatDateBR, getTodayLocalIso } from './lib/format';
 import { useAuth } from './contexts/AuthContext';
 import { ComparatorView } from './components/ComparatorView';
 import { RiskView } from './components/RiskView';
@@ -34,6 +34,8 @@ const STORAGE_KEYS = {
   profile: 'mesalab_profile_v1',
   compareIds: 'mesalab_compare_v1',
   catalogUpdatedAt: 'mesalab_catalog_updated_v1',
+  catalogSchema: 'mesalab_catalog_schema_v1',
+  defaultsV2: 'mesalab_defaults_v2',
   theme: 'mesalab_theme_v1',
 };
 
@@ -77,12 +79,32 @@ export default function App() {
   );
   const [profile, setProfile] = useState<TraderProfile>(() => {
     const saved = readJsonStorage<Partial<TraderProfile>>(STORAGE_KEYS.profile, {});
+    const today = getTodayLocalIso();
+    let applyV2Defaults = false;
+    try {
+      applyV2Defaults = localStorage.getItem(STORAGE_KEYS.defaultsV2) !== '1';
+      if (applyV2Defaults) {
+        localStorage.setItem(STORAGE_KEYS.defaultsV2, '1');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     const merged: TraderProfile = {
       ...DEFAULT_TRADER_PROFILE,
       ...saved,
+      ...(applyV2Defaults
+        ? {
+            winRatePct: DEFAULT_TRADER_PROFILE.winRatePct,
+            payoff: DEFAULT_TRADER_PROFILE.payoff,
+            approvalDays: DEFAULT_TRADER_PROFILE.approvalDays,
+            asset: DEFAULT_TRADER_PROFILE.asset,
+            costPerContractWdo: DEFAULT_TRADER_PROFILE.costPerContractWdo,
+          }
+        : {}),
     };
-    const startDate = merged.startDate || new Date().toISOString().slice(0, 10);
-    const approvalDays = merged.approvalDays || 30;
+    const startDate = today;
+    const approvalDays = merged.approvalDays || DEFAULT_TRADER_PROFILE.approvalDays;
     const cal = computeApprovalBusinessDays(startDate, approvalDays);
     return {
       ...merged,
@@ -97,7 +119,7 @@ export default function App() {
   );
   const [selectedRiskId, setSelectedRiskId] = useState<string | null>(null);
   const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<string>(
-    () => localStorage.getItem(STORAGE_KEYS.catalogUpdatedAt) || '2026-12-28',
+    () => localStorage.getItem(STORAGE_KEYS.catalogUpdatedAt) || '2026-12-29',
   );
   const [loadingInitial, setLoadingInitial] = useState<boolean>(plans.length === 0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -175,23 +197,44 @@ export default function App() {
     return (await res.json()) as CatalogFile;
   }, []);
 
-  // Load initial catalog if localStorage is empty
+  // Load initial catalog or auto-merge when central catalog.schemaVersion is newer
   useEffect(() => {
-    if (plans.length > 0) {
-      setLoadingInitial(false);
-      return;
-    }
     let cancelled = false;
+    const storedSchema = Number(localStorage.getItem(STORAGE_KEYS.catalogSchema) || '1');
+    const isEmpty = plans.length === 0;
+
     fetchCatalog()
       .then((catalog) => {
         if (cancelled) return;
-        setPlans(catalog.plans ?? []);
-        setCatalogUpdatedAt(catalog.updatedAt || new Date().toISOString().slice(0, 10));
-        setLoadError(null);
+        const incomingSchema = Number(catalog.schemaVersion ?? 1);
+        const incomingPlans = catalog.plans ?? [];
+        if (isEmpty) {
+          setPlans(incomingPlans);
+          setCatalogUpdatedAt(catalog.updatedAt || getTodayLocalIso());
+          localStorage.setItem(STORAGE_KEYS.catalogSchema, String(incomingSchema));
+          setLoadError(null);
+        } else if (incomingSchema > storedSchema && incomingPlans.length > 0) {
+          setPlans((prev) => {
+            const next = [...prev];
+            for (const incoming of incomingPlans) {
+              const idx = next.findIndex((p) => p.id === incoming.id);
+              if (idx >= 0) {
+                next[idx] = { ...incoming };
+              } else {
+                next.push(incoming);
+              }
+            }
+            return next;
+          });
+          setCatalogUpdatedAt(catalog.updatedAt || getTodayLocalIso());
+          localStorage.setItem(STORAGE_KEYS.catalogSchema, String(incomingSchema));
+        }
       })
       .catch((err) => {
         if (cancelled) return;
-        setLoadError(err instanceof Error ? err.message : 'Erro ao carregar catálogo inicial.');
+        if (isEmpty) {
+          setLoadError(err instanceof Error ? err.message : 'Erro ao carregar catálogo inicial.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingInitial(false);
@@ -199,9 +242,11 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [fetchCatalog, plans.length]);
+    // Intentionally run once on mount to avoid overwriting subsequent user edits
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchCatalog]);
 
-  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const todayIso = useMemo(() => getTodayLocalIso(), []);
 
   // Access-filtered plans: geral ALWAYS sees ONLY LVL; while onlyLvlActive is true, all roles see ONLY LVL
   const visiblePlans = useMemo(
@@ -237,8 +282,8 @@ export default function App() {
     setProfile((prev) => {
       const next: TraderProfile = { ...prev, ...patch };
       if (patch.startDate !== undefined || patch.approvalDays !== undefined) {
-        const startDate = next.startDate || new Date().toISOString().slice(0, 10);
-        const approvalDays = Math.max(1, Math.min(365, Math.round(next.approvalDays || 30)));
+        const startDate = next.startDate || getTodayLocalIso();
+        const approvalDays = Math.max(1, Math.min(365, Math.round(next.approvalDays || DEFAULT_TRADER_PROFILE.approvalDays)));
         const cal = computeApprovalBusinessDays(startDate, approvalDays);
         next.startDate = cal.startDate;
         next.approvalDays = cal.calendarDays;
@@ -339,6 +384,7 @@ export default function App() {
       return next;
     });
     setCatalogUpdatedAt(catalog.updatedAt || todayIso);
+    localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 2));
   }, [fetchCatalog, todayIso]);
 
   const handleResetCatalog = useCallback(async () => {
@@ -347,6 +393,7 @@ export default function App() {
       setPlans(catalog.plans ?? []);
       setCompareIds(DEFAULT_COMPARE_IDS);
       setCatalogUpdatedAt(catalog.updatedAt || todayIso);
+      localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 2));
       showToast('Catálogo padrão restaurado.');
     } catch {
       showToast('Não foi possível restaurar o catálogo padrão.');
@@ -387,9 +434,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab(getDefaultTabForRole(role))}
-            className="font-display text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            MesaLab
+            Calculadora de Mesa
           </button>
 
           {/* Zone 2: Role-gated navigation links */}
@@ -601,7 +648,7 @@ export default function App() {
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div>
-            MesaLab · Catálogo revisado em {formatDateBR(catalogUpdatedAt)} · Confirme cupons e regulamentos no site oficial antes de comprar.
+            Calculadora de Mesa · Catálogo revisado em {formatDateBR(catalogUpdatedAt)} · Confirme cupons e regulamentos no site oficial antes de comprar.
           </div>
           <button
             type="button"

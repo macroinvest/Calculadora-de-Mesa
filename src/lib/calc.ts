@@ -14,14 +14,14 @@ import type {
 
 export const DEFAULT_TRADER_PROFILE: TraderProfile = {
   winRatePct: 70,
-  payoff: 1.5,
+  payoff: 1,
   businessDays: 22,
   holidays: 0,
-  approvalDays: 30,
+  approvalDays: 60,
   startDate: null,
   asset: 'WDO',
   customPointValue: 1,
-  costPerContractWdo: 2.2,
+  costPerContractWdo: 2.5,
   costPerContractWin: 0.5,
   costPerContractCustom: 1.0,
   preferredContracts: null,
@@ -77,10 +77,75 @@ export function getCostPerContract(asset: AssetCode, profile: TraderProfile): nu
   return Math.max(0, profile.costPerContractCustom);
 }
 
-export function getHealthyPtsCeiling(asset: AssetCode): { ideal: number; max: number } {
-  if (asset === 'WIN') return { ideal: 250, max: 400 };
-  if (asset === 'WDO') return { ideal: 6.0, max: 9.0 };
-  return { ideal: 10, max: 20 };
+export function getHealthyPtsCeiling(asset: AssetCode): {
+  minIdeal: number;
+  ideal: number;
+  max: number;
+} {
+  if (asset === 'WIN') return { minIdeal: 125, ideal: 200, max: 350 };
+  if (asset === 'WDO') return { minIdeal: 2.5, ideal: 4.0, max: 7.0 };
+  return { minIdeal: 2.5, ideal: 4.0, max: 7.0 };
+}
+
+/**
+ * Ideal contract sizing rule: 1 contract for every R$ 800,00 to R$ 1.000,00 of the
+ * plan's overall profit target (meta geral), clamped to [1, maxContracts].
+ * When no integer yields exactly [800, 1000] R$/ct (e.g. R$ 1.050 or R$ 1.500),
+ * picks the integer whose R$/contract is closest to the [800, 1000] range.
+ */
+export function computeIdealContractRangeForTarget(
+  target: number,
+  maxContracts: number,
+): { minContracts: number; maxContracts: number } {
+  const safeMax = Math.max(1, Math.round(maxContracts || 1));
+  const safeTarget = Math.max(0, target);
+  if (safeTarget <= 0) {
+    return { minContracts: 1, maxContracts: 1 };
+  }
+
+  const rawMin = Math.ceil(safeTarget / 1000);
+  const rawMax = Math.floor(safeTarget / 800);
+
+  if (rawMin <= rawMax) {
+    const minC = Math.max(1, Math.min(safeMax, rawMin));
+    const maxC = Math.max(minC, Math.min(safeMax, rawMax));
+    return { minContracts: minC, maxContracts: maxC };
+  }
+
+  // No exact integer inside [800, 1000] R$/ct: choose closest boundary integer
+  const low = Math.max(1, Math.min(safeMax, rawMax));
+  const high = Math.max(1, Math.min(safeMax, rawMin));
+  const distToRange = (ct: number) => {
+    const perCt = safeTarget / ct;
+    if (perCt < 800) return 800 - perCt;
+    if (perCt > 1000) return perCt - 1000;
+    return 0;
+  };
+  const chosen = distToRange(low) <= distToRange(high) ? low : high;
+  return { minContracts: chosen, maxContracts: chosen };
+}
+
+/**
+ * Reserves a 10% safety buffer in business days so the profit target is always reached
+ * at least 10% before the stipulated business-day deadline.
+ * Example: 40 business days -> 36 target days (4d buffer); 20 -> 18 (2d); 22 -> 19 (3d).
+ */
+export function computeTargetBusinessDaysWithBuffer(
+  totalBusinessDays: number,
+  bufferPct = 10,
+): { totalBusinessDays: number; targetBusinessDays: number; bufferDays: number } {
+  const safeTotal = Math.max(1, Math.round(totalBusinessDays));
+  const safePct = Math.max(0, Math.min(50, bufferPct));
+  const targetBusinessDays = Math.max(
+    1,
+    Math.floor((safeTotal * (100 - safePct)) / 100),
+  );
+  const bufferDays = Math.max(0, safeTotal - targetBusinessDays);
+  return {
+    totalBusinessDays: safeTotal,
+    targetBusinessDays,
+    bufferDays,
+  };
 }
 
 /**
@@ -134,6 +199,15 @@ export function computeExactDailyTargets(
     expectancyPerDay,
     checkTotal,
   };
+}
+
+/**
+ * Minimum gross payoff (Gain / Loss) needed to break even (before fees) for a given win rate.
+ * Example: 40% win rate -> (100 - 40) / 40 = 1.5 (1,5:1).
+ */
+export function computeMinPayoffForWinRate(winRatePct: number): number {
+  const safeWr = Math.min(99, Math.max(1, winRatePct));
+  return (100 - safeWr) / safeWr;
 }
 
 /**
@@ -197,15 +271,22 @@ export function buildSetupForConfig(
   const withinFirmDailyStop = plan.dailyStop ? dailyStop <= plan.dailyStop + 0.01 : true;
 
   const { ideal, max } = getHealthyPtsCeiling(asset);
-  const isRealisticPts = ptsPerOpTarget <= max;
-  const isIdealPts = ptsPerOpTarget <= ideal;
-  const isLowContracts = safeContracts <= 3;
-  const isLowOps = safeOps <= 2;
+  const isRealisticPts = ptsPerOpStop <= max + 1e-9;
+  const isIdealPts = ptsPerOpStop <= ideal + 1e-9;
+  const { maxContracts: idealMaxContracts } = computeIdealContractRangeForTarget(
+    plan.target,
+    plan.maxContracts,
+  );
+  const contractsPctOfMax = plan.maxContracts > 0 ? (safeContracts / plan.maxContracts) * 100 : 100;
+  const isLowContracts = safeContracts <= idealMaxContracts || contractsPctOfMax <= 25;
+  const isLowOps = safeOps <= 4;
+  const isHeavyContracts = safeContracts > idealMaxContracts * 2 && contractsPctOfMax > 35;
+  const isModerateContracts = safeContracts > Math.max(idealMaxContracts, 3) && contractsPctOfMax > 25;
 
   let healthLabel: HealthySetup['healthLabel'] = 'Sadio';
-  if (!withinFirmDailyStop || ddRiskPctPerDay > 15 || !isRealisticPts || safeContracts > 6) {
+  if (!withinFirmDailyStop || ddRiskPctPerDay > 15 || !isRealisticPts || isHeavyContracts || safeOps > 8) {
     healthLabel = 'Pesado';
-  } else if (ddRiskPctPerDay > 8 || !isIdealPts || safeContracts > 3 || safeOps > 2) {
+  } else if (ddRiskPctPerDay > 8 || !isIdealPts || isModerateContracts || safeOps > 4) {
     healthLabel = 'Atenção';
   }
 
@@ -229,9 +310,83 @@ export function buildSetupForConfig(
   };
 }
 
+export interface DynamicContractOption {
+  contracts: number;
+  pctOfMax: number;
+  isIdeal: boolean;
+}
+
+export interface DynamicOpsOption {
+  ops: number;
+  isIdeal: boolean;
+}
+
 /**
- * Finds the healthiest setup: fewest contracts and fewest ops/day (1 or 2 first)
- * whose pts/op fits realistically for the active asset.
+ * Builds 3–4 contract presets centered around the ideal hand using ±20% steps
+ * (minimum ±1 contract), clamped to [1, maxContracts], so both small plans (10 ct)
+ * and large plans (275 ct) show meaningful buttons around the ideal hand.
+ */
+export function buildDynamicContractOptions(
+  idealContracts: number,
+  maxContracts: number,
+): DynamicContractOption[] {
+  const safeMax = Math.max(1, Math.round(maxContracts || 1));
+  const ideal = Math.max(1, Math.min(safeMax, Math.round(idealContracts || 1)));
+
+  let rawCandidates: number[];
+  if (ideal <= 1) {
+    rawCandidates = [1, 2, 3];
+  } else if (ideal === 2) {
+    rawCandidates = [1, 2, 3, 4];
+  } else if (ideal <= 4) {
+    rawCandidates = [ideal - 1, ideal, ideal + 1, ideal + 2];
+  } else {
+    const step = Math.max(1, Math.round(ideal * 0.2));
+    const lower = Math.max(1, ideal - step);
+    const higher = Math.min(safeMax, ideal + step);
+    rawCandidates = [lower, ideal, higher];
+    if (lower === ideal && higher < safeMax) {
+      rawCandidates.push(Math.min(safeMax, ideal + step * 2));
+    } else if (higher === ideal && lower > 1) {
+      rawCandidates.unshift(Math.max(1, ideal - step * 2));
+    }
+  }
+
+  const unique = Array.from(
+    new Set(rawCandidates.map((c) => Math.max(1, Math.min(safeMax, Math.round(c))))),
+  ).sort((a, b) => a - b);
+
+  return unique.map((contracts) => ({
+    contracts,
+    pctOfMax: (contracts / safeMax) * 100,
+    isIdeal: contracts === ideal,
+  }));
+}
+
+/**
+ * Builds 3 ops/day presets centered around the ideal ops/day
+ * (e.g., ideal 3 -> [2, 3, 4]; ideal 2 -> [1, 2, 3]; ideal 1 -> [1, 2, 3]).
+ */
+export function buildDynamicOpsOptions(idealOps: number): DynamicOpsOption[] {
+  const ideal = Math.max(1, Math.min(20, Math.round(idealOps || 1)));
+  const raw =
+    ideal <= 1
+      ? [1, 2, 3]
+      : [ideal - 1, ideal, Math.min(20, ideal + 1)];
+
+  const unique = Array.from(new Set(raw)).sort((a, b) => a - b);
+  return unique.map((ops) => ({
+    ops,
+    isIdeal: ops === ideal,
+  }));
+}
+
+/**
+ * Finds the ideal healthy setup using the two core operational rules:
+ * 1) Ideal contracts = 1 contract for every R$ 800,00 to R$ 1.000,00 of the plan's overall target (meta geral).
+ * 2) Ideal ops/day = smallest integer ops/day (1..20) whose loss limit per op (without partial)
+ *    lands between 2,5 and 4,0 pts on WDO (125 to 200 pts on WIN); falls back to the closest
+ *    setup <= 4,0 pts if no integer pair falls strictly inside [2,5 ; 4,0].
  */
 export function findRecommendedHealthySetup(
   plan: PropPlan,
@@ -242,12 +397,16 @@ export function findRecommendedHealthySetup(
   pointValue: number,
   costPerContractRt: number,
 ): HealthySetup {
-  const { ideal, max } = getHealthyPtsCeiling(asset);
-  const maxTry = Math.max(1, Math.min(plan.maxContracts || 1, 15));
+  const { minIdeal, ideal } = getHealthyPtsCeiling(asset);
+  const { minContracts, maxContracts } = computeIdealContractRangeForTarget(
+    plan.target,
+    plan.maxContracts,
+  );
+  const maxOpsSearch = 20;
 
-  // First pass: prefer 1-2 ops/day and lowest contracts meeting ideal target
-  for (let contracts = 1; contracts <= maxTry; contracts += 1) {
-    for (const ops of [1, 2]) {
+  // Pass 1: exact hit inside [2.5, 4.0] pts (WDO) / [125, 200] pts (WIN), preferring fewest ops & lowest contracts
+  for (let ops = 1; ops <= maxOpsSearch; ops += 1) {
+    for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
       const candidate = buildSetupForConfig(
         plan,
         contracts,
@@ -259,15 +418,19 @@ export function findRecommendedHealthySetup(
         pointValue,
         costPerContractRt,
       );
-      if (candidate.ptsPerOpTarget <= ideal && candidate.withinFirmDailyStop) {
+      if (
+        candidate.ptsPerOpStop >= minIdeal - 1e-9 &&
+        candidate.ptsPerOpStop <= ideal + 1e-9
+      ) {
         return candidate;
       }
     }
   }
 
-  // Second pass: accept max realistic pts with up to 3 ops/day
-  for (let contracts = 1; contracts <= maxTry; contracts += 1) {
-    for (const ops of [1, 2, 3]) {
+  // Pass 2: if no integer pair lands strictly in [minIdeal, ideal], pick the closest setup <= ideal (preferring fewest ops & closest to minIdeal)
+  let bestUnderIdeal: HealthySetup | null = null;
+  for (let ops = 1; ops <= maxOpsSearch; ops += 1) {
+    for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
       const candidate = buildSetupForConfig(
         plan,
         contracts,
@@ -279,17 +442,25 @@ export function findRecommendedHealthySetup(
         pointValue,
         costPerContractRt,
       );
-      if (candidate.ptsPerOpTarget <= max && candidate.withinFirmDailyStop) {
-        return candidate;
+      if (candidate.ptsPerOpStop <= ideal + 1e-9) {
+        if (
+          !bestUnderIdeal ||
+          candidate.ptsPerOpStop > bestUnderIdeal.ptsPerOpStop + 1e-9
+        ) {
+          bestUnderIdeal = candidate;
+        }
       }
+    }
+    if (bestUnderIdeal) {
+      return bestUnderIdeal;
     }
   }
 
-  // Fallback: minimum realistic scaling at 2 ops/day
+  // Fallback for extreme deadlines: maxContracts at maxOpsSearch
   return buildSetupForConfig(
     plan,
-    Math.min(maxTry, Math.max(1, Math.ceil((dailyTarget + 2 * costPerContractRt) / (2 * max * pointValue)))),
-    2,
+    maxContracts,
+    maxOpsSearch,
     dailyTarget,
     dailyStop,
     effectiveDays,
@@ -447,10 +618,21 @@ export function evaluatePlan(
       ? computeApprovalBusinessDays(profile.startDate, profile.approvalDays || 30)
       : null;
 
+  const rawBusinessDays = Math.max(
+    1,
+    Math.round(
+      calendarWindow
+        ? calendarWindow.businessDays
+        : profile.businessDays - profile.holidays,
+    ),
+  );
+  const { totalBusinessDays, targetBusinessDays, bufferDays } =
+    computeTargetBusinessDaysWithBuffer(rawBusinessDays, 10);
+
   const exact = computeExactDailyTargets(
     plan.target,
-    calendarWindow ? calendarWindow.businessDays : profile.businessDays,
-    calendarWindow ? 0 : profile.holidays,
+    targetBusinessDays,
+    0,
     profile.winRatePct,
     profile.payoff,
   );
@@ -661,6 +843,8 @@ export function evaluatePlan(
     effectiveAsset,
     pointValue,
     costPerContractRt,
+    totalBusinessDays,
+    bufferBusinessDays: bufferDays,
     effectiveDays: exact.effectiveDays,
     daysGain: exact.daysGain,
     daysLoss: exact.daysLoss,
@@ -1069,28 +1253,42 @@ export function computeRecommendedLeverageRange(
 }
 
 export function buildScenarioMatrix(metrics: PlanMetrics, profile: TraderProfile): HealthySetup[] {
-  const { plan, exactDailyTarget, exactDailyStop, effectiveDays, effectiveAsset, pointValue, costPerContractRt } =
+  const { plan, setup, exactDailyTarget, exactDailyStop, effectiveDays, effectiveAsset, pointValue, costPerContractRt } =
     metrics;
   const maxC = Math.max(1, plan.maxContracts || 1);
-  const candidates: Array<{ contracts: number; ops: number }> = [
-    { contracts: 1, ops: 1 },
-    { contracts: 1, ops: 2 },
-    { contracts: 2, ops: 1 },
-    { contracts: 2, ops: 2 },
-    { contracts: 3, ops: 2 },
-  ];
-  if (maxC >= 5) {
-    candidates.push({ contracts: 5, ops: 2 });
+  const dynamicContracts = buildDynamicContractOptions(setup.contracts, maxC);
+  const dynamicOps = buildDynamicOpsOptions(setup.opsPerDay);
+
+  const candidates: Array<{ contracts: number; ops: number }> = [];
+
+  // Include ideal setup & its neighboring contract sizes and ops/day
+  for (const opt of dynamicContracts) {
+    candidates.push({ contracts: opt.contracts, ops: setup.opsPerDay });
+  }
+  for (const opOpt of dynamicOps) {
+    if (opOpt.ops !== setup.opsPerDay) {
+      candidates.push({ contracts: setup.contracts, ops: opOpt.ops });
+    }
+  }
+
+  // Keep a small-hand baseline if ideal is much larger, plus firm limit reference
+  if (setup.contracts > 3) {
+    candidates.unshift({ contracts: Math.max(1, Math.round(setup.contracts * 0.5)), ops: setup.opsPerDay });
+  } else {
+    candidates.unshift({ contracts: 1, ops: 1 });
+    if (maxC >= 5) {
+      candidates.push({ contracts: 5, ops: 2 });
+    }
   }
   if (maxC > 5) {
-    candidates.push({ contracts: maxC, ops: 3 });
+    candidates.push({ contracts: maxC, ops: Math.max(2, setup.opsPerDay) });
   }
 
   // Deduplicate clamped contract counts
   const seen = new Set<string>();
   const rows: HealthySetup[] = [];
   for (const c of candidates) {
-    const ct = Math.min(maxC, c.contracts);
+    const ct = Math.min(maxC, Math.max(1, c.contracts));
     const key = `${ct}-${c.ops}`;
     if (seen.has(key)) continue;
     seen.add(key);
