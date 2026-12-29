@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test server/calc.test.ts server/crawler.test.ts server/dailyRefresh.test.ts src/lib/access.test.ts"
+    "test": "tsx --test server/calc.test.ts server/crossFirmCompare.test.ts server/crawler.test.ts server/dailyRefresh.test.ts src/lib/access.test.ts"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

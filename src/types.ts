@@ -1,6 +1,6 @@
 export type AssetCode = 'WDO' | 'WIN' | 'CUSTOM';
 export type UserRole = 'admin' | 'especial' | 'geral';
-export type TabKey = 'comparador' | 'gestao' | 'regulamentos' | 'catalogo' | 'usuarios';
+export type TabKey = 'comparador' | 'mesas' | 'gestao' | 'regulamentos' | 'catalogo' | 'usuarios';
 
 export interface UserAccountProfile {
   uid: string;
@@ -400,3 +400,68 @@ export interface CatalogApiResponse extends CatalogFile {
   dailySync: DailySyncStatus;
   firmSources: ResearchedFirmSummary[];
 }
+
+export type CrossFirmPriceBasis = 'current' | 'full';
+export type CrossFirmSortKey =
+  | 'score'
+  | 'price_asc'
+  | 'leverage_desc'
+  | 'target_asc'
+  | 'target_desc'
+  | 'target_dd_asc'
+  | 'payout_desc'
+  | 'folego_desc';
+
+export interface CrossFirmCompareFilters {
+  minTarget: number | null;
+  maxTarget: number | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  priceBasis: CrossFirmPriceBasis;
+  onlyPromo: boolean;
+  firms: string[];
+  format: 'all' | PlanFormat;
+  sortBy: CrossFirmSortKey;
+  search: string;
+}
+
+export interface CrossFirmPlanItem {
+  metrics: PlanMetrics;
+  effectivePrice: number | null;
+  fullPrice: number | null;
+  hasPromo: boolean;
+  savingsAmount: number | null;
+  savingsPct: number | null;
+  effectiveLeverage: number | null;
+}
+
+export interface CrossFirmFirmStat {
+  firm: string;
+  totalCount: number;
+  matchedCount: number;
+  promoCount: number;
+}
+
+export interface CrossFirmSummary {
+  firmsRepresented: number;
+  totalFirms: number;
+  matchedCount: number;
+  totalCatalogPlans: number;
+  promoCount: number;
+  minEffectivePrice: number | null;
+  maxEffectivePrice: number | null;
+  minTarget: number | null;
+  maxTarget: number | null;
+  bestValuePlanId: string | null;
+  lowestPricePlanId: string | null;
+  highestLeveragePlanId: string | null;
+}
+
+export interface CrossFirmCompareResponse {
+  filters: CrossFirmCompareFilters;
+  availableFirms: CrossFirmFirmStat[];
+  matchedPlans: CrossFirmPlanItem[];
+  bestByFirm: CrossFirmPlanItem[];
+  summary: CrossFirmSummary;
+}
+

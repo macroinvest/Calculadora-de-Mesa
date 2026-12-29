@@ -4,8 +4,9 @@ import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import type { ExtractedPlanDraft, PropPlan, TraderProfile } from './src/types';
+import type { CrossFirmCompareFilters, ExtractedPlanDraft, PropPlan, TraderProfile } from './src/types';
 import { computeWorkspaceEvaluation } from './server/calc';
+import { computeCrossFirmComparison } from './server/crossFirmCompare';
 import {
   discoverSameOriginSublinks,
   extractPageTitle,
@@ -515,6 +516,42 @@ async function startServer() {
       console.error('Erro em /api/calculate:', err);
       res.status(400).json({
         error: 'Não foi possível calcular os parâmetros informados.',
+      });
+    }
+  });
+
+  // 3b. Cross-firm comparison across all distinct prop firms (by target & current/promo price)
+  app.post('/api/compare-firms', (req: Request, res: Response) => {
+    try {
+      const body = (req.body ?? {}) as {
+        plans?: unknown;
+        profile?: Partial<TraderProfile>;
+        filters?: Partial<CrossFirmCompareFilters>;
+        referenceDateIso?: unknown;
+      };
+
+      const rawPlans =
+        Array.isArray(body.plans) && body.plans.length > 0
+          ? (body.plans.slice(0, 250) as PropPlan[])
+          : dailyCatalog.getCatalogResponse().plans;
+
+      const referenceDateIso =
+        typeof body.referenceDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.referenceDateIso)
+          ? body.referenceDateIso
+          : new Date().toISOString().slice(0, 10);
+
+      const payload = computeCrossFirmComparison(
+        rawPlans,
+        body.profile ?? {},
+        body.filters ?? {},
+        referenceDateIso,
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(payload);
+    } catch (err) {
+      console.error('Erro em /api/compare-firms:', err);
+      res.status(400).json({
+        error: 'Não foi possível comparar os planos entre mesas.',
       });
     }
   });

@@ -1,6 +1,8 @@
 import type {
   CalculateResponse,
   CatalogApiResponse,
+  CrossFirmCompareFilters,
+  CrossFirmCompareResponse,
   ExtractedPlanDraft,
   PropPlan,
   TraderProfile,
@@ -87,6 +89,40 @@ export async function refreshCatalogApi(): Promise<CatalogApiResponse> {
     throw new Error(data.error || 'Não foi possível executar a atualização diária agora.');
   }
   return data;
+}
+
+export const DEFAULT_CROSS_FIRM_FILTERS: CrossFirmCompareFilters = {
+  minTarget: null,
+  maxTarget: null,
+  minPrice: null,
+  maxPrice: null,
+  priceBasis: 'current',
+  onlyPromo: false,
+  firms: [],
+  format: 'all',
+  sortBy: 'score',
+  search: '',
+};
+
+export async function compareFirmsApi(
+  payload: {
+    plans: PropPlan[];
+    profile: TraderProfile;
+    filters: CrossFirmCompareFilters;
+    referenceDateIso: string;
+  },
+  signal?: AbortSignal,
+): Promise<CrossFirmCompareResponse> {
+  const res = await fetch('/api/compare-firms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error('Falha ao comparar planos das mesas no servidor.');
+  }
+  return (await res.json()) as CrossFirmCompareResponse;
 }
 
 export async function calculateWorkspaceApi(

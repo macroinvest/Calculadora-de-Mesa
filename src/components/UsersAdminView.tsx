@@ -320,8 +320,8 @@ export function UsersAdminView({
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
               {onlyLvlActive
-                ? `Modo atual: exibindo apenas a LVL Trading (${lvlPlansCount} planos) em toda a plataforma. As demais mesas (${Math.max(0, totalPlansCount - lvlPlansCount)} planos) ficam preservadas no catálogo.`
-                : `Modo expandido: todas as mesas (${totalPlansCount} planos) estão visíveis para Administrador e Perfil específico. O Perfil geral continua restrito exclusivamente à Gestão Sadia com a LVL.`}
+                ? `Modo atual: exibindo apenas a LVL Trading (${lvlPlansCount} planos) nas abas Comparador e Gestão Sadia. Na aba Comparar Mesas todas as mesas (${totalPlansCount} planos) permanecem disponíveis para comparação.`
+                : `Modo expandido: todas as mesas (${totalPlansCount} planos) estão visíveis para Administrador e Perfil específico em todas as abas. O Perfil geral continua restrito exclusivamente à Gestão Sadia com a LVL.`}
             </p>
           </div>
 

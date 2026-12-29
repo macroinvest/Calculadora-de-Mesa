@@ -29,6 +29,7 @@ import {
 import { formatDateBR, getTodayLocalIso } from './lib/format';
 import { useAuth } from './contexts/AuthContext';
 import { ComparatorView } from './components/ComparatorView';
+import { CrossFirmCompareView } from './components/CrossFirmCompareView';
 import { RiskView } from './components/RiskView';
 import { RegulationsView } from './components/RegulationsView';
 import { CatalogView } from './components/CatalogView';
@@ -50,6 +51,7 @@ const DEFAULT_COMPARE_IDS = ['lvl-start', 'lvl-growth', 'lvl-apex', 'mide-active
 
 const ALL_NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'comparador', label: 'Comparador' },
+  { key: 'mesas', label: 'Comparar Mesas' },
   { key: 'gestao', label: 'Gestão Sadia' },
   { key: 'regulamentos', label: 'Regulamentos' },
   { key: 'catalogo', label: 'Catálogo' },
@@ -453,7 +455,7 @@ export default function App() {
             Calculadora de Mesa
           </button>
 
-          <nav aria-label="Navegação principal" className="hidden md:flex items-center gap-6 text-sm font-medium">
+          <nav aria-label="Navegação principal" className="hidden lg:flex items-center gap-5 text-sm font-medium">
             {navItems.map((item) => {
               const active = safeActiveTab === item.key;
               return (
@@ -523,7 +525,7 @@ export default function App() {
         {navItems.length > 1 && (
           <nav
             aria-label="Navegação móvel"
-            className="md:hidden flex items-center justify-between gap-1 px-3 pb-2 overflow-x-auto"
+            className="lg:hidden flex items-center justify-between gap-1 px-3 pb-2 overflow-x-auto"
           >
             {navItems.map((item) => {
               const active = safeActiveTab === item.key;
@@ -610,6 +612,16 @@ export default function App() {
                 onEditPlan={(plan) => setEditorState({ open: true, plan })}
                 onDeletePlan={handleDeletePlan}
                 onNewPlan={() => setEditorState({ open: true, plan: null })}
+              />
+            )}
+
+            {safeActiveTab === 'mesas' && canAccessTab(role, 'mesas') && (
+              <CrossFirmCompareView
+                allPlans={plans}
+                profile={profile}
+                todayIso={todayIso}
+                onlyLvlActive={onlyLvlActive}
+                onOpenRisk={handleOpenRisk}
               />
             )}
 

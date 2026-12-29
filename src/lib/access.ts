@@ -65,10 +65,10 @@ export function filterPlansForAccess(
 
 export function getAllowedTabsForRole(role: UserRole): TabKey[] {
   if (role === 'admin') {
-    return ['comparador', 'gestao', 'regulamentos', 'catalogo', 'usuarios'];
+    return ['comparador', 'mesas', 'gestao', 'regulamentos', 'catalogo', 'usuarios'];
   }
   if (role === 'especial') {
-    return ['comparador', 'gestao', 'regulamentos', 'catalogo'];
+    return ['comparador', 'mesas', 'gestao', 'regulamentos', 'catalogo'];
   }
   return ['gestao'];
 }
@@ -97,10 +97,10 @@ export function getRoleLabel(role: UserRole): string {
 
 export function getRoleDescription(role: UserRole): string {
   if (role === 'admin') {
-    return 'Acesso total: Comparador, Gestão Sadia, Regulamentos, Catálogo e Gestão de Usuários.';
+    return 'Acesso total: Comparador, Comparar Mesas, Gestão Sadia, Regulamentos, Catálogo e Gestão de Usuários.';
   }
   if (role === 'especial') {
-    return 'Acesso ao Comparador, Gestão Sadia, Regulamentos e Catálogo.';
+    return 'Acesso ao Comparador, Comparar Mesas, Gestão Sadia, Regulamentos e Catálogo.';
   }
   return 'Acesso exclusivo à Gestão Sadia com apenas os planos da mesa LVL.';
 }

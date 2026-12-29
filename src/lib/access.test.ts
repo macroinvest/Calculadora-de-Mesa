@@ -76,12 +76,14 @@ test('role permissions restrict comparador, regulamentos, catalogo, and usuarios
   assert.deepEqual(getAllowedTabsForRole('geral'), ['gestao']);
   assert.deepEqual(getAllowedTabsForRole('especial'), [
     'comparador',
+    'mesas',
     'gestao',
     'regulamentos',
     'catalogo',
   ]);
   assert.deepEqual(getAllowedTabsForRole('admin'), [
     'comparador',
+    'mesas',
     'gestao',
     'regulamentos',
     'catalogo',
@@ -90,15 +92,18 @@ test('role permissions restrict comparador, regulamentos, catalogo, and usuarios
 
   assert.equal(canAccessTab('geral', 'gestao'), true);
   assert.equal(canAccessTab('geral', 'comparador'), false);
+  assert.equal(canAccessTab('geral', 'mesas'), false);
   assert.equal(canAccessTab('geral', 'regulamentos'), false);
   assert.equal(canAccessTab('geral', 'catalogo'), false);
   assert.equal(canAccessTab('geral', 'usuarios'), false);
 
   assert.equal(canAccessTab('especial', 'comparador'), true);
+  assert.equal(canAccessTab('especial', 'mesas'), true);
   assert.equal(canAccessTab('especial', 'regulamentos'), true);
   assert.equal(canAccessTab('especial', 'catalogo'), true);
   assert.equal(canAccessTab('especial', 'usuarios'), false);
 
+  assert.equal(canAccessTab('admin', 'mesas'), true);
   assert.equal(canAccessTab('admin', 'usuarios'), true);
 
   assert.equal(canImportPlans('geral'), false);
