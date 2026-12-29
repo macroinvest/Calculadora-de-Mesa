@@ -107,7 +107,7 @@ export function RiskView({
   if (!metrics || !riskDetail) {
     return (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500">
-        Nenhum plano cadastrado. Importe ou adicione uma mesa para calcular a gestão sadia.
+        Nenhum plano cadastrado. Importe ou adicione uma mesa para calcular a gestão.
       </div>
     );
   }
@@ -178,12 +178,12 @@ export function RiskView({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-              Gestão sadia do plano
+              Gestão do plano
             </h1>
             {canSeeComparator && isRecommendedPlan && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-md bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
                 <Sparkles className="w-3 h-3" aria-hidden="true" />
-                Plano indicado no Comparador
+                Plano indicado em Minha Mesa
               </span>
             )}
           </div>

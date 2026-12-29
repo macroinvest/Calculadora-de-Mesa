@@ -76,15 +76,15 @@ test('role permissions restrict comparador, regulamentos, catalogo, and usuarios
   assert.deepEqual(getAllowedTabsForRole('geral'), ['gestao']);
   assert.deepEqual(getAllowedTabsForRole('especial'), [
     'comparador',
-    'mesas',
     'gestao',
+    'mesas',
     'regulamentos',
     'catalogo',
   ]);
   assert.deepEqual(getAllowedTabsForRole('admin'), [
     'comparador',
-    'mesas',
     'gestao',
+    'mesas',
     'regulamentos',
     'catalogo',
     'usuarios',

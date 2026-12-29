@@ -478,7 +478,7 @@ export function ImportModal({
             onClick={handleConfirm}
             className="px-4 py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-40 cursor-pointer"
           >
-            Aplicar {drafts.length > 0 ? `${drafts.length} plano(s)` : ''} ao comparador
+            Aplicar {drafts.length > 0 ? `${drafts.length} plano(s)` : ''} ao catálogo
           </button>
         </div>
       </div>

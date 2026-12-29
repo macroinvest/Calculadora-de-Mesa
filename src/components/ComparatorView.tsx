@@ -881,7 +881,7 @@ export function ComparatorView({
                     onClick={() => onOpenRisk(recommendation.plan.id)}
                     className="px-4 py-2.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    Abrir gestão sadia
+                    Abrir gestão
                   </button>
                 </div>
               </div>
@@ -1044,7 +1044,7 @@ export function ComparatorView({
                         })}
                       </tr>
                       <tr>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">Gestão sadia sugerida</td>
+                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">Gestão sugerida</td>
                         {compared.map((c) => (
                           <td key={c.plan.id} className="py-2.5 px-4 font-mono tabular-nums text-slate-900 dark:text-slate-100">
                             {c.setup.contracts} ct · {c.setup.opsPerDay} op/d

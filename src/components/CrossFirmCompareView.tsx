@@ -840,7 +840,7 @@ export function CrossFirmCompareView({
 
                     <tr>
                       <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                        Gestão sadia ({profile.asset})
+                        Gestão ({profile.asset})
                       </td>
                       {matrixItems.map((item) => {
                         const { setup, effectiveAsset } = item.metrics;
@@ -982,7 +982,7 @@ export function CrossFirmCompareView({
                       <th className="py-3 px-3 text-right font-medium">Meta</th>
                       <th className="py-3 px-3 text-right font-medium">Stop Máx. (DD)</th>
                       <th className="py-3 px-3 text-right font-medium">DD ÷ Preço</th>
-                      <th className="py-3 px-3 text-right font-medium">Gestão sadia</th>
+                      <th className="py-3 px-3 text-right font-medium">Gestão</th>
                       <th className="py-3 px-3 text-right font-medium">Repasse</th>
                       <th className="py-3 px-3 text-right font-medium">Ações</th>
                     </tr>
@@ -1105,7 +1105,7 @@ export function CrossFirmCompareView({
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
                                   <div className="space-y-1.5">
                                     <div className="font-semibold text-slate-900 dark:text-slate-100">
-                                      Gestão sadia calculada ({item.metrics.effectiveDays}d úteis · folga 10%)
+                                      Gestão calculada ({item.metrics.effectiveDays}d úteis · folga 10%)
                                     </div>
                                     <div className="text-slate-600 dark:text-slate-300 font-mono tabular-nums space-y-1">
                                       <div>
@@ -1159,7 +1159,7 @@ export function CrossFirmCompareView({
                                           onClick={() => onOpenRisk(plan.id)}
                                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-700 text-white hover:bg-teal-800 font-medium cursor-pointer whitespace-nowrap"
                                         >
-                                          Abrir na Gestão Sadia
+                                          Abrir na Gestão
                                           <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                                         </button>
                                       )}
