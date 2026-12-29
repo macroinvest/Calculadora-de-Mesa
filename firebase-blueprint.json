@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil de usuário autenticado com controle de acesso por papel (admin, especial, geral).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID do usuário."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Endereço de e-mail verificado do usuário."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Nome de exibição do usuário."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "especial", "geral"],
+          "description": "Nível de permissão do usuário no MesaLab."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora do servidor na criação do perfil."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora do servidor na última atualização."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AccessGrant": {
+      "title": "AccessGrant",
+      "description": "Pré-autorização de perfil por e-mail criada por um administrador antes ou depois do primeiro login.",
+      "type": "object",
+      "properties": {
+        "grantId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador determinístico derivado do e-mail normalizado."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "E-mail autorizado em letras minúsculas."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "especial", "geral"],
+          "description": "Perfil concedido ao e-mail."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Observação opcional do administrador sobre o acesso."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do administrador que criou a concessão."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora do servidor na criação."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora do servidor na última atualização."
+        }
+      },
+      "required": ["grantId", "email", "role", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Configuração global do catálogo gerenciada exclusivamente por administradores.",
+      "type": "object",
+      "properties": {
+        "configId": {
+          "type": "string",
+          "enum": ["global"],
+          "description": "Identificador fixo do documento de configuração global."
+        },
+        "onlyLvlActive": {
+          "type": "boolean",
+          "description": "Quando verdadeiro, restringe o catálogo exibido temporariamente apenas aos planos da LVL Trading."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID do administrador que realizou a última alteração."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Data/hora do servidor na última alteração."
+        }
+      },
+      "required": ["configId", "onlyLvlActive", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis individuais de usuários com controle de papel e isolamento de PII."
+    },
+    "/accessGrants/{grantId}": {
+      "schema": { "$ref": "#/entities/AccessGrant" },
+      "description": "Pré-autorizações de acesso por e-mail controladas por administradores."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Configuração global de visibilidade do catálogo (documento único 'global')."
+    }
+  }
+}
