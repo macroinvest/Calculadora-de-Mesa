@@ -271,7 +271,7 @@ export function UsersAdminView({
             Gestão de usuários e acessos
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Controle quem acessa Minha Mesa, Comparar Mesas, Regulamentos e Catálogo e defina a visibilidade das mesas.
+            Controle quem acessa Mesa Ideal, Comparar Mesas, Regulamentos e Catálogo e defina a visibilidade das mesas.
           </p>
         </div>
 
@@ -320,7 +320,7 @@ export function UsersAdminView({
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
               {onlyLvlActive
-                ? `Modo atual: exibindo apenas a LVL Trading (${lvlPlansCount} planos) nas abas Minha Mesa e Gestão. Na aba Comparar Mesas todas as mesas (${totalPlansCount} planos) permanecem disponíveis para comparação.`
+                ? `Modo atual: exibindo apenas a LVL Trading (${lvlPlansCount} planos) nas abas Mesa Ideal e Gestão. Na aba Comparar Mesas todas as mesas (${totalPlansCount} planos) permanecem disponíveis para comparação.`
                 : `Modo expandido: todas as mesas (${totalPlansCount} planos) estão visíveis para Administrador e Perfil específico em todas as abas. O Perfil geral continua restrito exclusivamente à Gestão com a LVL.`}
             </p>
           </div>

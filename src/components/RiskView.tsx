@@ -183,7 +183,7 @@ export function RiskView({
             {canSeeComparator && isRecommendedPlan && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-md bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
                 <Sparkles className="w-3 h-3" aria-hidden="true" />
-                Plano indicado em Minha Mesa
+                Plano indicado em Mesa Ideal
               </span>
             )}
           </div>

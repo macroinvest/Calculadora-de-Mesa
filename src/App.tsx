@@ -50,7 +50,7 @@ const STORAGE_KEYS = {
 const DEFAULT_COMPARE_IDS = ['lvl-start', 'lvl-growth', 'lvl-apex', 'mide-active-4'];
 
 const ALL_NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
-  { key: 'comparador', label: 'Minha Mesa' },
+  { key: 'comparador', label: 'Mesa Ideal' },
   { key: 'gestao', label: 'Gestão' },
   { key: 'mesas', label: 'Comparar Mesas' },
   { key: 'regulamentos', label: 'Regulamentos' },
