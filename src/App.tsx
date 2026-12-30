@@ -52,7 +52,7 @@ const DEFAULT_COMPARE_IDS = ['lvl-start', 'lvl-growth', 'lvl-apex', 'mide-active
 const ALL_NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'comparador', label: 'Mesa Ideal' },
   { key: 'gestao', label: 'Gestão' },
-  { key: 'mesas', label: 'Comparar Mesas' },
+  { key: 'mesas', label: 'Comparador' },
   { key: 'regulamentos', label: 'Regulamentos' },
   { key: 'catalogo', label: 'Catálogo' },
   { key: 'usuarios', label: 'Usuários' },

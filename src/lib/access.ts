@@ -97,10 +97,10 @@ export function getRoleLabel(role: UserRole): string {
 
 export function getRoleDescription(role: UserRole): string {
   if (role === 'admin') {
-    return 'Acesso total: Mesa Ideal, Gestão, Comparar Mesas, Regulamentos, Catálogo e Usuários.';
+    return 'Acesso total: Mesa Ideal, Gestão, Comparador, Regulamentos, Catálogo e Usuários.';
   }
   if (role === 'especial') {
-    return 'Acesso a Mesa Ideal, Gestão, Comparar Mesas, Regulamentos e Catálogo.';
+    return 'Acesso a Mesa Ideal, Gestão, Comparador, Regulamentos e Catálogo.';
   }
   return 'Acesso exclusivo à Gestão com apenas os planos da mesa LVL.';
 }
