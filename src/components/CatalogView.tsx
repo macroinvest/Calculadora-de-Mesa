@@ -51,7 +51,7 @@ interface CatalogViewProps {
   dailySync: DailySyncStatus | null;
   serverFirmSources: ResearchedFirmSummary[];
   onSyncCatalog: () => Promise<void>;
-  onRefreshAllFirms: () => Promise<void>;
+  onRefreshAllFirms: () => Promise<string>;
   onApplyCrawledPlans: (drafts: ExtractedPlanDraft[]) => void;
   onImportBackup: (data: { plans: PropPlan[]; profile?: Partial<TraderProfile> }) => void;
   onResetCatalog: () => void;
@@ -170,10 +170,10 @@ export function CatalogView({
     setRefreshingAll(true);
     setStatusMessage(null);
     try {
-      await onRefreshAllFirms();
+      const msg = await onRefreshAllFirms();
       setStatusMessage({
         type: 'ok',
-        text: 'Varredura diária executada no servidor com sucesso.',
+        text: msg || 'Varredura diária executada no servidor com sucesso.',
       });
     } catch (err) {
       setStatusMessage({
@@ -454,19 +454,39 @@ export function CatalogView({
               <span>{researchedFirms.length} mesas monitoradas</span>
             </div>
           </div>
-          <button
-            type="button"
-            disabled={refreshingAll || dailySync?.running}
-            onClick={() => void handleDailyRefreshNow()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
-          >
-            {refreshingAll || dailySync?.running ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <RefreshCw className="w-4 h-4" aria-hidden="true" />
-            )}
-            <span>{refreshingAll || dailySync?.running ? 'Atualizando mesas...' : 'Atualizar todas as mesas agora'}</span>
-          </button>
+          {dailySync && !dailySync.aiConfigured ? (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() => void handleSync()}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              {syncing ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{syncing ? 'Sincronizando...' : 'Recarregar catálogo central'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={refreshingAll || dailySync?.running}
+              onClick={() => void handleDailyRefreshNow()}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            >
+              {refreshingAll || dailySync?.running ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>
+                {refreshingAll || dailySync?.running
+                  ? 'Atualizando mesas...'
+                  : 'Atualizar todas as mesas agora'}
+              </span>
+            </button>
+          )}
         </div>
       </section>
 

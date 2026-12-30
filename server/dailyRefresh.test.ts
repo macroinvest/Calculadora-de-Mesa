@@ -19,7 +19,7 @@ describe('Serviço de atualização diária do catálogo (server/dailyRefresh.ts
       });
 
       const response = svc.getCatalogResponse();
-      assert.equal(response.schemaVersion, 3);
+      assert.equal(response.schemaVersion, 5);
       assert.equal(response.plans.length, 81);
       assert.equal(response.firmSources.length, 5);
 
@@ -79,6 +79,43 @@ describe('Serviço de atualização diária do catálogo (server/dailyRefresh.ts
       const zero7Trainee = refreshed.plans.find((p) => p.firm === 'Zero7' && p.name === 'Trainee');
       assert.equal(zero7Trainee?.fee, 279);
       assert.equal(fs.existsSync(path.join(tmpDir, 'daily-catalog-cache.json')), true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('atualiza aiConfigured dinamicamente sem expor nome de variável e respeita timeout por mesa', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mesa-daily-timeout-'));
+    let aiReady = false;
+    try {
+      const svc = new DailyCatalogService({
+        baseCatalogPath: PUBLIC_CATALOG,
+        fallbackCatalogPath: PUBLIC_CATALOG,
+        cacheDir: tmpDir,
+        isAiConfigured: () => aiReady,
+        firmTimeoutMs: 40,
+      });
+
+      const offlineStatus = svc.getStatus();
+      assert.equal(offlineStatus.aiConfigured, false);
+      assert.equal(offlineStatus.lastMessage.includes('GEMINI_API_KEY'), false);
+
+      aiReady = true;
+      const onlineStatus = svc.getStatus();
+      assert.equal(onlineStatus.aiConfigured, true);
+
+      const finalStatus = await svc.refreshAllFirms(async (firm) => {
+        if (firm.firm === '5PI') {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+        return { ok: false, drafts: [], message: 'Sem alterações.' };
+      });
+
+      assert.equal(finalStatus.running, false);
+      const fivePi = finalStatus.firmResults.find((r) => r.firm === '5PI');
+      assert.equal(fivePi?.ok, false);
+      assert.match(fivePi?.message ?? '', /Tempo limite/i);
+      assert.equal(finalStatus.firmResults.length, 5);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

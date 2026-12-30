@@ -7,3 +7,6 @@ coverage/
 .env*
 !.env.example
 .cache/
+.playwright-cli/
+.aistudio/
+public/assets/aistudio/

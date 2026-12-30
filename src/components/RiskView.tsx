@@ -193,7 +193,11 @@ export function RiskView({
             </strong>{' '}
             · Meta {formatBRL(metrics.plan.target, false)} · Stop Máx.{' '}
             {formatBRL(metrics.plan.drawdown, false)} · Investimento{' '}
-            {formatBRL(metrics.plan.fee)} · Limite da mesa: {maxC} ct.
+            {formatBRL(metrics.totalFee ?? metrics.plan.fee)}
+            {metrics.activationFee > 0
+              ? ` (incl. ativação ${formatBRL(metrics.activationFee, false)})`
+              : ''}{' '}
+            · Limite da mesa: {maxC} ct.
           </p>
         </div>
 
@@ -1239,7 +1243,7 @@ export function RiskView({
           </div>
           {metrics.daysToRecoverFee !== null && (
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">
-              Estimativa para recuperar a taxa do teste ({formatBRL(metrics.plan.fee)}) após aprovado:{' '}
+              Estimativa para recuperar o investimento total ({formatBRL(metrics.totalFee ?? metrics.plan.fee)}) após aprovado:{' '}
               <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                 {formatNumber(metrics.daysToRecoverFee, 1)} dias úteis
               </span>

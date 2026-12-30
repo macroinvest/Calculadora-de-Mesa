@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 5,
   "updatedAt": "2026-12-29",
   "sourceNote": "Catálogo completo atualizado com LVL Trading, MIDE (Exames, Active, Veloz e Black), 5PI (Starter, Plus e Private), Euroinvest (Avaliação, Alta Performance e Europass) e Zero7, com sincronização diária automática no servidor. Confirme cupons e regulamentos no site oficial antes da compra.",
   "plans": [
@@ -15,23 +15,25 @@
       "discountLabel": "60% OFF",
       "target": 1050,
       "drawdown": 1200,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 10,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Plano de entrada sem prazo de avaliação (10 minicontratos · 2 BIT). Relação Meta/DD favorável (0,88x).",
-      "redFlags": ["Confirmar tipo de drawdown e regra de consistência no regulamento"]
+      "redFlags": [
+        "Confirmar tipo de drawdown e regra de consistência no regulamento"
+      ]
     },
     {
       "id": "lvl-growth",
@@ -45,23 +47,25 @@
       "discountLabel": "65% OFF",
       "target": 3400,
       "drawdown": 3840,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 30,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Plano sem prazo (30 minicontratos · 6 BIT). Bom equilíbrio entre drawdown (R$ 3.840) e taxa promocional.",
-      "redFlags": ["Confirmar tipo de drawdown e regra de consistência no regulamento"]
+      "redFlags": [
+        "Confirmar tipo de drawdown e regra de consistência no regulamento"
+      ]
     },
     {
       "id": "lvl-apex",
@@ -75,23 +79,25 @@
       "discountLabel": "75% OFF",
       "target": 6550,
       "drawdown": 7500,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 50,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Plano sem prazo (50 minicontratos · 12 BIT) com forte desconto promocional no cupom VIRADA75.",
-      "redFlags": ["Confirmar tipo de drawdown e regra de consistência no regulamento"]
+      "redFlags": [
+        "Confirmar tipo de drawdown e regra de consistência no regulamento"
+      ]
     },
     {
       "id": "lvl-titan",
@@ -105,23 +111,25 @@
       "discountLabel": "60% OFF",
       "target": 13300,
       "drawdown": 15000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 100,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Plano sem prazo (até 100 minicontratos). Drawdown de R$ 15.000 e meta de R$ 13.300.",
-      "redFlags": ["Confirmar tipo de drawdown e regras de saque no regulamento"]
+      "redFlags": [
+        "Confirmar tipo de drawdown e regras de saque no regulamento"
+      ]
     },
     {
       "id": "lvl-legend",
@@ -135,23 +143,25 @@
       "discountLabel": "60% OFF",
       "target": 22250,
       "drawdown": 25000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 150,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Maior plano com avaliação sem prazo (até 150 minicontratos). Drawdown de R$ 25.000 e meta de R$ 22.250.",
-      "redFlags": ["Confirmar tipo de drawdown e regras de saque no regulamento"]
+      "redFlags": [
+        "Confirmar tipo de drawdown e regras de saque no regulamento"
+      ]
     },
     {
       "id": "lvl-start-30d",
@@ -165,23 +175,25 @@
       "discountLabel": "70% OFF",
       "target": 1050,
       "drawdown": 1200,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 10,
       "minDays": null,
       "maxDays": 30,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 30 dias corridos (10 minicontratos).",
-      "redFlags": ["Prazo máximo de 30 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos"
+      ]
     },
     {
       "id": "lvl-growth-30d",
@@ -195,23 +207,25 @@
       "discountLabel": "70% OFF",
       "target": 3400,
       "drawdown": 3840,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 30,
       "minDays": null,
       "maxDays": 30,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 30 dias corridos (30 minicontratos).",
-      "redFlags": ["Prazo máximo de 30 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos"
+      ]
     },
     {
       "id": "lvl-apex-30d",
@@ -225,23 +239,25 @@
       "discountLabel": "70% OFF",
       "target": 6550,
       "drawdown": 7500,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 50,
       "minDays": null,
       "maxDays": 30,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 30 dias corridos (50 minicontratos).",
-      "redFlags": ["Prazo máximo de 30 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos"
+      ]
     },
     {
       "id": "lvl-titan-30d",
@@ -255,23 +271,25 @@
       "discountLabel": "70% OFF",
       "target": 13300,
       "drawdown": 15000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 100,
       "minDays": null,
       "maxDays": 30,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 30 dias corridos (100 minicontratos).",
-      "redFlags": ["Prazo máximo de 30 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos"
+      ]
     },
     {
       "id": "lvl-legend-30d",
@@ -285,23 +303,25 @@
       "discountLabel": "70% OFF",
       "target": 22250,
       "drawdown": 25000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 150,
       "minDays": null,
       "maxDays": 30,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 30 dias corridos (150 minicontratos).",
-      "redFlags": ["Prazo máximo de 30 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos"
+      ]
     },
     {
       "id": "lvl-start-60d",
@@ -314,23 +334,25 @@
       "discountLabel": "60%–70% OFF",
       "target": 1050,
       "drawdown": 1200,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 10,
       "minDays": null,
       "maxDays": 60,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 60 dias corridos (10 minicontratos).",
-      "redFlags": ["Prazo máximo de 60 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 60 dias corridos"
+      ]
     },
     {
       "id": "lvl-growth-60d",
@@ -343,23 +365,25 @@
       "discountLabel": "60%–70% OFF",
       "target": 3400,
       "drawdown": 3840,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 30,
       "minDays": null,
       "maxDays": 60,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 60 dias corridos (30 minicontratos).",
-      "redFlags": ["Prazo máximo de 60 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 60 dias corridos"
+      ]
     },
     {
       "id": "lvl-apex-60d",
@@ -372,23 +396,25 @@
       "discountLabel": "60%–70% OFF",
       "target": 6550,
       "drawdown": 7500,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 50,
       "minDays": null,
       "maxDays": 60,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 60 dias corridos (50 minicontratos).",
-      "redFlags": ["Prazo máximo de 60 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 60 dias corridos"
+      ]
     },
     {
       "id": "lvl-titan-60d",
@@ -401,23 +427,25 @@
       "discountLabel": "60%–70% OFF",
       "target": 13300,
       "drawdown": 15000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 100,
       "minDays": null,
       "maxDays": 60,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 60 dias corridos (100 minicontratos).",
-      "redFlags": ["Prazo máximo de 60 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 60 dias corridos"
+      ]
     },
     {
       "id": "lvl-legend-60d",
@@ -430,23 +458,25 @@
       "discountLabel": "60%–70% OFF",
       "target": 22250,
       "drawdown": 25000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 150,
       "minDays": null,
       "maxDays": 60,
-      "consistencyRule": "Confirmar no regulamento",
+      "consistencyRule": "Avaliação: s/ perda diária · Sim. Remunerado: 35%/dia + 10 dias pos./ciclo",
       "newsRule": "Confirmar no regulamento",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
-      "payoutPct": 100,
-      "payoutNote": "100% por 3 meses, depois 90%",
-      "payoutDays": "Confirmar",
+      "payoutPct": 90,
+      "payoutNote": "Padrão: 90% · Exceção: 100% por 3 meses",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/avaliacao",
       "reviewedAt": "2026-12-29",
       "notes": "Avaliação com prazo máximo de 60 dias corridos (150 minicontratos).",
-      "redFlags": ["Prazo máximo de 60 dias corridos"]
+      "redFlags": [
+        "Prazo máximo de 60 dias corridos"
+      ]
     },
     {
       "id": "lvl-ft-start",
@@ -460,23 +490,26 @@
       "discountLabel": "60% OFF",
       "target": 1200,
       "drawdown": 1200,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 10,
       "minDays": null,
       "maxDays": 90,
-      "consistencyRule": "Confirmar no regulamento FastTrack",
+      "consistencyRule": "Sim. Remunerado (3m): máx. 20%/dia · 10 dias positivos/ciclo",
       "newsRule": "Confirmar no regulamento FastTrack",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 90,
       "payoutNote": "Simulador remunerado por 3 meses — sem avaliação",
-      "payoutDays": "Confirmar",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/fasttrack",
       "reviewedAt": "2026-12-29",
       "notes": "FastTrack sem avaliação (simulador remunerado por 3 meses). Meta simulada usa 1× o drawdown (R$ 1.200).",
-      "redFlags": ["Sem avaliação: meta simulada = 1× drawdown"]
+      "redFlags": [
+        "Prazo de 3 meses para provar lucratividade (após 90 dias a conta vence)",
+        "Sem avaliação: meta simulada = 1× drawdown"
+      ]
     },
     {
       "id": "lvl-ft-growth",
@@ -490,23 +523,26 @@
       "discountLabel": "65% OFF",
       "target": 3840,
       "drawdown": 3840,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 30,
       "minDays": null,
       "maxDays": 90,
-      "consistencyRule": "Confirmar no regulamento FastTrack",
+      "consistencyRule": "Sim. Remunerado (3m): máx. 20%/dia · 10 dias positivos/ciclo",
       "newsRule": "Confirmar no regulamento FastTrack",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 90,
       "payoutNote": "Simulador remunerado por 3 meses — sem avaliação",
-      "payoutDays": "Confirmar",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/fasttrack",
       "reviewedAt": "2026-12-29",
       "notes": "FastTrack sem avaliação (simulador remunerado por 3 meses, 30 minicontratos). Meta simulada = 1× drawdown.",
-      "redFlags": ["Sem avaliação: meta simulada = 1× drawdown"]
+      "redFlags": [
+        "Prazo de 3 meses para provar lucratividade (após 90 dias a conta vence)",
+        "Sem avaliação: meta simulada = 1× drawdown"
+      ]
     },
     {
       "id": "lvl-ft-apex",
@@ -520,23 +556,26 @@
       "discountLabel": "60% OFF",
       "target": 7500,
       "drawdown": 7500,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 50,
       "minDays": null,
       "maxDays": 90,
-      "consistencyRule": "Confirmar no regulamento FastTrack",
+      "consistencyRule": "Sim. Remunerado (3m): máx. 20%/dia · 10 dias positivos/ciclo",
       "newsRule": "Confirmar no regulamento FastTrack",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 90,
       "payoutNote": "Simulador remunerado por 3 meses — sem avaliação",
-      "payoutDays": "Confirmar",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/fasttrack",
       "reviewedAt": "2026-12-29",
       "notes": "FastTrack sem avaliação (simulador remunerado por 3 meses, 50 minicontratos). Meta simulada = 1× drawdown.",
-      "redFlags": ["Sem avaliação: meta simulada = 1× drawdown"]
+      "redFlags": [
+        "Prazo de 3 meses para provar lucratividade (após 90 dias a conta vence)",
+        "Sem avaliação: meta simulada = 1× drawdown"
+      ]
     },
     {
       "id": "lvl-ft-titan",
@@ -550,23 +589,26 @@
       "discountLabel": "60% OFF",
       "target": 15000,
       "drawdown": 15000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 100,
       "minDays": null,
       "maxDays": 90,
-      "consistencyRule": "Confirmar no regulamento FastTrack",
+      "consistencyRule": "Sim. Remunerado (3m): máx. 20%/dia · 10 dias positivos/ciclo",
       "newsRule": "Confirmar no regulamento FastTrack",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 90,
       "payoutNote": "Simulador remunerado por 3 meses — sem avaliação",
-      "payoutDays": "Confirmar",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/fasttrack",
       "reviewedAt": "2026-12-29",
       "notes": "FastTrack sem avaliação (simulador remunerado por 3 meses, 100 minicontratos). Meta simulada = 1× drawdown.",
-      "redFlags": ["Sem avaliação: meta simulada = 1× drawdown"]
+      "redFlags": [
+        "Prazo de 3 meses para provar lucratividade (após 90 dias a conta vence)",
+        "Sem avaliação: meta simulada = 1× drawdown"
+      ]
     },
     {
       "id": "lvl-ft-legend",
@@ -580,23 +622,26 @@
       "discountLabel": "60% OFF",
       "target": 25000,
       "drawdown": 25000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 150,
       "minDays": null,
       "maxDays": 90,
-      "consistencyRule": "Confirmar no regulamento FastTrack",
+      "consistencyRule": "Sim. Remunerado (3m): máx. 20%/dia · 10 dias positivos/ciclo",
       "newsRule": "Confirmar no regulamento FastTrack",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 90,
       "payoutNote": "Simulador remunerado por 3 meses — sem avaliação",
-      "payoutDays": "Confirmar",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/fasttrack",
       "reviewedAt": "2026-12-29",
       "notes": "FastTrack sem avaliação (simulador remunerado por 3 meses, 150 minicontratos). Meta simulada = 1× drawdown.",
-      "redFlags": ["Sem avaliação: meta simulada = 1× drawdown"]
+      "redFlags": [
+        "Prazo de 3 meses para provar lucratividade (após 90 dias a conta vence)",
+        "Sem avaliação: meta simulada = 1× drawdown"
+      ]
     },
     {
       "id": "lvl-ft-absolute",
@@ -610,23 +655,26 @@
       "discountLabel": "60% OFF",
       "target": 50000,
       "drawdown": 50000,
-      "ddType": "A Confirmar",
+      "ddType": "Estático",
       "dailyStop": null,
       "maxContracts": 275,
       "minDays": null,
       "maxDays": 90,
-      "consistencyRule": "Confirmar no regulamento FastTrack",
+      "consistencyRule": "Sim. Remunerado (3m): máx. 20%/dia · 10 dias positivos/ciclo",
       "newsRule": "Confirmar no regulamento FastTrack",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 90,
       "payoutNote": "Simulador remunerado por 3 meses — sem avaliação",
-      "payoutDays": "Confirmar",
+      "payoutDays": "Ciclo mensal no Sim. Remunerado (confirmar data exata no Termo)",
       "sourceUrl": "https://lvltrading.com.br/planos",
       "rulesUrl": "https://lvltrading.com.br/regulamento/fasttrack",
       "reviewedAt": "2026-12-29",
       "notes": "Maior plano FastTrack sem avaliação (até 275 minicontratos e R$ 50.000 de margem).",
-      "redFlags": ["Sem avaliação: meta simulada = 1× drawdown"]
+      "redFlags": [
+        "Prazo de 3 meses para provar lucratividade (após 90 dias a conta vence)",
+        "Sem avaliação: meta simulada = 1× drawdown"
+      ]
     },
     {
       "id": "mide-active-2",
@@ -656,7 +704,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-active",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Active sem prazo e sem perda máxima diária no exame (4 Mini WIN/WDO). Adesão após aprovação: R$ 199,00. Início em até 90 dias.",
-      "redFlags": ["Taxa de adesão após aprovação: R$ 199,00", "Regra de consistência de 50% no exame"]
+      "redFlags": [
+        "Taxa de adesão após aprovação: R$ 199,00",
+        "Regra de consistência de 50% no exame"
+      ]
     },
     {
       "id": "mide-active-4",
@@ -686,7 +737,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-active",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Active sem prazo e sem perda máxima diária no exame (8 Mini WIN/WDO). Adesão após aprovação: R$ 349,00.",
-      "redFlags": ["Taxa de adesão após aprovação: R$ 349,00", "Regra de consistência de 50% no exame"]
+      "redFlags": [
+        "Taxa de adesão após aprovação: R$ 349,00",
+        "Regra de consistência de 50% no exame"
+      ]
     },
     {
       "id": "mide-active-8",
@@ -716,7 +770,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-active",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Active sem prazo e sem perda máxima diária no exame (16 Mini WIN/WDO). Adesão após aprovação: R$ 699,00.",
-      "redFlags": ["Taxa de adesão após aprovação: R$ 699,00", "Regra de consistência de 50% no exame"]
+      "redFlags": [
+        "Taxa de adesão após aprovação: R$ 699,00",
+        "Regra de consistência de 50% no exame"
+      ]
     },
     {
       "id": "mide-active-12",
@@ -746,7 +803,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-active",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Active sem prazo e sem perda máxima diária no exame (24 Mini WIN/WDO). Adesão após aprovação: R$ 1.399,00.",
-      "redFlags": ["Taxa de adesão após aprovação: R$ 1.399,00", "Regra de consistência de 50% no exame"]
+      "redFlags": [
+        "Taxa de adesão após aprovação: R$ 1.399,00",
+        "Regra de consistência de 50% no exame"
+      ]
     },
     {
       "id": "mide-start-veloz",
@@ -775,7 +835,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-veloz",
       "reviewedAt": "2026-12-29",
       "notes": "Direto na mesa sem exame e sem prazo (5 Mini WIN/WDO). Mínimo 5 dias operados, stop diário R$ 450 e margem dobrada de R$ 3.600 na real.",
-      "redFlags": ["Stop diário de R$ 450 (25% do DD)"]
+      "redFlags": [
+        "Stop diário de R$ 450 (25% do DD)"
+      ]
     },
     {
       "id": "mide-conservador-veloz",
@@ -804,7 +866,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-veloz",
       "reviewedAt": "2026-12-29",
       "notes": "Direto na mesa sem exame e sem prazo (10 Mini WIN/WDO). Stop diário R$ 750 e margem dobrada de R$ 6.000 na conta real.",
-      "redFlags": ["Stop diário de R$ 750 (25% do DD)"]
+      "redFlags": [
+        "Stop diário de R$ 750 (25% do DD)"
+      ]
     },
     {
       "id": "mide-arrojado-veloz",
@@ -833,7 +897,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-veloz",
       "reviewedAt": "2026-12-29",
       "notes": "Direto na mesa sem exame e sem prazo (20 Mini WIN/WDO). Stop diário R$ 1.050 e margem dobrada de R$ 8.400 na conta real.",
-      "redFlags": ["Stop diário de R$ 1.050 (25% do DD)"]
+      "redFlags": [
+        "Stop diário de R$ 1.050 (25% do DD)"
+      ]
     },
     {
       "id": "mide-agressivo-veloz",
@@ -862,7 +928,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-veloz",
       "reviewedAt": "2026-12-29",
       "notes": "Direto na mesa sem exame e sem prazo (30 Mini WIN/WDO). Stop diário R$ 1.375 e margem dobrada de R$ 11.000 na conta real.",
-      "redFlags": ["Stop diário de R$ 1.375 (25% do DD)"]
+      "redFlags": [
+        "Stop diário de R$ 1.375 (25% do DD)"
+      ]
     },
     {
       "id": "mide-black-5",
@@ -891,7 +959,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black sem prazo (10 Mini WIN/WDO). Mínimo 10 dias operados, sem perda máxima diária no exame.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência de 50% no exame"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência de 50% no exame"
+      ]
     },
     {
       "id": "mide-black-10",
@@ -920,7 +991,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black sem prazo (20 Mini WIN/WDO). Mínimo 10 dias operados, sem perda máxima diária no exame.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência de 50% no exame"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência de 50% no exame"
+      ]
     },
     {
       "id": "mide-black-10-plus",
@@ -949,7 +1023,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black Plus sem prazo (50 Mini WIN/WDO). Stop diário R$ 2.000 e mínimo de 10 dias operados.",
-      "redFlags": ["Mínimo de 10 dias operados", "Stop diário de R$ 2.000"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Stop diário de R$ 2.000"
+      ]
     },
     {
       "id": "mide-black-20",
@@ -978,7 +1055,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black sem prazo (30 Mini WIN/WDO). Stop diário R$ 4.000 e mínimo de 10 dias operados.",
-      "redFlags": ["Mínimo de 10 dias operados", "Stop diário de R$ 4.000"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Stop diário de R$ 4.000"
+      ]
     },
     {
       "id": "mide-black-20-plus",
@@ -1007,7 +1087,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black 20 Plus sem prazo: máximo 100 contratos combinados (60 WIN / 40 WDO). Stop diário R$ 4.000 e mínimo 10 dias.",
-      "redFlags": ["Mínimo de 10 dias operados", "Limite específico de 40 WDO / 60 WIN"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Limite específico de 40 WDO / 60 WIN"
+      ]
     },
     {
       "id": "mide-black-5-30d",
@@ -1036,7 +1119,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black com prazo de 30 dias corridos (10 Mini WIN/WDO). Mínimo 10 dias operados, sem perda diária no exame.",
-      "redFlags": ["Prazo máximo de 30 dias corridos", "Mínimo de 10 dias operados"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos",
+        "Mínimo de 10 dias operados"
+      ]
     },
     {
       "id": "mide-black-10-30d",
@@ -1065,7 +1151,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black com prazo de 30 dias corridos (20 Mini WIN/WDO). Mínimo 10 dias operados, sem perda diária no exame.",
-      "redFlags": ["Prazo máximo de 30 dias corridos", "Mínimo de 10 dias operados"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos",
+        "Mínimo de 10 dias operados"
+      ]
     },
     {
       "id": "mide-black-10-plus-30d",
@@ -1094,7 +1183,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black Plus com prazo de 30 dias corridos (50 Mini WIN/WDO). Stop diário R$ 2.000 e mínimo 10 dias.",
-      "redFlags": ["Prazo máximo de 30 dias corridos", "Stop diário de R$ 2.000"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos",
+        "Stop diário de R$ 2.000"
+      ]
     },
     {
       "id": "mide-black-20-30d",
@@ -1123,7 +1215,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black com prazo de 30 dias corridos (30 Mini WIN/WDO). Stop diário R$ 4.000 e mínimo 10 dias.",
-      "redFlags": ["Prazo máximo de 30 dias corridos", "Stop diário de R$ 4.000"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos",
+        "Stop diário de R$ 4.000"
+      ]
     },
     {
       "id": "mide-black-20-plus-30d",
@@ -1152,7 +1247,10 @@
       "rulesUrl": "https://grupomide.com.br/termo-black",
       "reviewedAt": "2026-12-29",
       "notes": "Linha Black 20 Plus 30 dias: máximo 100 contratos combinados (60 WIN / 40 WDO). Stop diário R$ 4.000 e mínimo 10 dias.",
-      "redFlags": ["Prazo máximo de 30 dias corridos", "Limite específico de 40 WDO / 60 WIN"]
+      "redFlags": [
+        "Prazo máximo de 30 dias corridos",
+        "Limite específico de 40 WDO / 60 WIN"
+      ]
     },
     {
       "id": "mide-exame-conservador",
@@ -1181,7 +1279,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-exame",
       "reviewedAt": "2026-12-29",
       "notes": "Exame tradicional sem prazo (10 Mini WIN/WDO). Mínimo 5 dias operados. Valor parcelado 12x R$ 32,66 (de 12x R$ 65,33).",
-      "redFlags": ["Regra de consistência de 50% por pregão"]
+      "redFlags": [
+        "Regra de consistência de 50% por pregão"
+      ]
     },
     {
       "id": "mide-exame-arrojado",
@@ -1210,7 +1310,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-exame",
       "reviewedAt": "2026-12-29",
       "notes": "Exame tradicional sem prazo (20 Mini WIN/WDO). Mínimo 5 dias operados. Valor parcelado 12x R$ 50,20 (de 12x R$ 100,40).",
-      "redFlags": ["Regra de consistência de 50% por pregão"]
+      "redFlags": [
+        "Regra de consistência de 50% por pregão"
+      ]
     },
     {
       "id": "mide-exame-agressivo",
@@ -1239,7 +1341,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-exame",
       "reviewedAt": "2026-12-29",
       "notes": "Exame tradicional sem prazo (30 Mini WIN/WDO). Mínimo 5 dias operados. Valor parcelado 12x R$ 95,28 (de 12x R$ 190,56).",
-      "redFlags": ["Regra de consistência de 50% por pregão"]
+      "redFlags": [
+        "Regra de consistência de 50% por pregão"
+      ]
     },
     {
       "id": "mide-exame-plus",
@@ -1268,7 +1372,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-exame",
       "reviewedAt": "2026-12-29",
       "notes": "Exame MIDE Plus sem prazo (40 Mini WIN/WDO). Mínimo 5 dias operados. Valor parcelado 12x R$ 185,54 (de 12x R$ 371,09).",
-      "redFlags": ["Regra de consistência de 50% por pregão"]
+      "redFlags": [
+        "Regra de consistência de 50% por pregão"
+      ]
     },
     {
       "id": "mide-exame-power",
@@ -1297,7 +1403,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-exame",
       "reviewedAt": "2026-12-29",
       "notes": "Exame MIDE Power sem prazo (55 Mini WIN/WDO). Mínimo 5 dias operados. Valor parcelado 12x R$ 225,51 (de 12x R$ 451,03).",
-      "redFlags": ["Regra de consistência de 50% por pregão"]
+      "redFlags": [
+        "Regra de consistência de 50% por pregão"
+      ]
     },
     {
       "id": "mide-exame-pro",
@@ -1326,7 +1434,9 @@
       "rulesUrl": "https://grupomide.com.br/termo-exame",
       "reviewedAt": "2026-12-29",
       "notes": "Exame MIDE Pro sem prazo (70 Mini WIN/WDO). Mínimo 5 dias operados. Valor parcelado 12x R$ 281,36 (de 12x R$ 562,72).",
-      "redFlags": ["Regra de consistência de 50% por pregão"]
+      "redFlags": [
+        "Regra de consistência de 50% por pregão"
+      ]
     },
     {
       "id": "5pi-book-2k-60d",
@@ -1352,12 +1462,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Starter 60 dias (WIN/WDO, 20 ct). Sem stop diário na avaliação (MDR 20% na real). Mínimo 10 dias operados.",
-      "redFlags": ["Regra de consistência 50% na Fase 1", "Prazo máximo de 60 dias"]
+      "redFlags": [
+        "Regra de consistência 50% na Fase 1",
+        "Prazo máximo de 60 dias"
+      ]
     },
     {
       "id": "5pi-book-2k-sp",
@@ -1383,12 +1496,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Modalidade sem prazo e sem meta fixa (20 ct). Meta simulada de R$ 2.000 (1× margem) para gestão de risco.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-4k-60d",
@@ -1414,12 +1530,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Starter 60 dias (WIN/WDO, 40 ct). Sem stop diário na avaliação. Cupom PORTAL4K ou BOOK4K.",
-      "redFlags": ["Regra de consistência 50% na Fase 1", "Prazo máximo de 60 dias"]
+      "redFlags": [
+        "Regra de consistência 50% na Fase 1",
+        "Prazo máximo de 60 dias"
+      ]
     },
     {
       "id": "5pi-book-4k-sp",
@@ -1445,12 +1564,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Modalidade sem prazo e sem meta fixa (40 ct). Meta simulada de R$ 4.000 (1× margem) para gestão de risco.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-6k-60d",
@@ -1476,12 +1598,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Starter 60 dias (WIN/WDO, 60 ct). Sem stop diário na avaliação.",
-      "redFlags": ["Regra de consistência 50% na Fase 1", "Prazo máximo de 60 dias"]
+      "redFlags": [
+        "Regra de consistência 50% na Fase 1",
+        "Prazo máximo de 60 dias"
+      ]
     },
     {
       "id": "5pi-book-6k-sp",
@@ -1507,12 +1632,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Modalidade sem prazo e sem meta fixa (60 ct). Meta simulada de R$ 6.000 (1× margem) para gestão de risco.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-10k",
@@ -1538,12 +1666,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Plus 60 dias (WIN/WDO, 80 ct). Sem stop diário na avaliação.",
-      "redFlags": ["Regra de consistência 50% na Fase 1", "Prazo máximo de 60 dias"]
+      "redFlags": [
+        "Regra de consistência 50% na Fase 1",
+        "Prazo máximo de 60 dias"
+      ]
     },
     {
       "id": "5pi-book-10k-sp",
@@ -1569,12 +1700,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Plus sem prazo e sem meta fixa (80 ct). Meta simulada de R$ 10.000 (1× margem) para gestão de risco.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-18k-60d",
@@ -1600,12 +1734,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Plus 60 dias (WIN/WDO, 120 ct). Sem stop diário na avaliação.",
-      "redFlags": ["Regra de consistência 50% na Fase 1", "Prazo máximo de 60 dias"]
+      "redFlags": [
+        "Regra de consistência 50% na Fase 1",
+        "Prazo máximo de 60 dias"
+      ]
     },
     {
       "id": "5pi-book-18k-sp",
@@ -1631,12 +1768,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Profit One grátis 1º mês",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Plus sem prazo e sem meta fixa (120 ct). Meta simulada de R$ 18.000 (1× margem) para gestão de risco.",
-      "redFlags": ["Mínimo de 10 dias operados", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Mínimo de 10 dias operados",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-25k",
@@ -1662,12 +1802,16 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 5.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Plus 60 dias (WIN/WDO, 150 ct) com stop diário de 20% (R$ 5.000) na avaliação.",
-      "redFlags": ["Stop diário de 20% (R$ 5.000)", "Regra de consistência 50% na Fase 1", "Prazo máximo de 60 dias"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 5.000)",
+        "Regra de consistência 50% na Fase 1",
+        "Prazo máximo de 60 dias"
+      ]
     },
     {
       "id": "5pi-book-25k-sp",
@@ -1693,12 +1837,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 5.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Plus sem prazo e sem meta fixa (150 ct) com stop diário de 20% (R$ 5.000). Meta simulada = R$ 25.000.",
-      "redFlags": ["Stop diário de 20% (R$ 5.000)", "Mínimo de 10 dias operados"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 5.000)",
+        "Mínimo de 10 dias operados"
+      ]
     },
     {
       "id": "5pi-book-30k-60d",
@@ -1724,12 +1871,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 6.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Private 60 dias (WIN/WDO, 150 ct). Stop diário de 20% (R$ 6.000) na avaliação.",
-      "redFlags": ["Stop diário de 20% (R$ 6.000)", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 6.000)",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-30k-sp",
@@ -1755,12 +1905,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 6.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Private sem prazo e sem meta fixa (150 ct). Stop diário de 20% (R$ 6.000).",
-      "redFlags": ["Stop diário de 20% (R$ 6.000)", "Mínimo de 10 dias operados"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 6.000)",
+        "Mínimo de 10 dias operados"
+      ]
     },
     {
       "id": "5pi-book-50k-60d",
@@ -1786,12 +1939,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 10.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Private 60 dias (WIN/WDO, 200 ct). Stop diário de 20% (R$ 10.000).",
-      "redFlags": ["Stop diário de 20% (R$ 10.000)", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 10.000)",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-50k-sp",
@@ -1817,12 +1973,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 10.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Plano Private sem prazo e sem meta fixa (200 ct). Stop diário de 20% (R$ 10.000).",
-      "redFlags": ["Stop diário de 20% (R$ 10.000)", "Mínimo de 10 dias operados"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 10.000)",
+        "Mínimo de 10 dias operados"
+      ]
     },
     {
       "id": "5pi-book-75k-60d",
@@ -1848,12 +2007,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 15.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Maior plano Private 60 dias (WIN/WDO, 250 ct). Stop diário de 20% (R$ 15.000 na avaliação; teto R$ 10.000 na real definitiva).",
-      "redFlags": ["Stop diário de 20% (R$ 15.000)", "Regra de consistência 50% na Fase 1"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 15.000)",
+        "Regra de consistência 50% na Fase 1"
+      ]
     },
     {
       "id": "5pi-book-75k-sp",
@@ -1878,12 +2040,15 @@
       "closeTime": "17:30",
       "payoutPct": 90,
       "payoutNote": "Repasse 90% · Cashback R$ 250 · Stop diário 20% (R$ 15.000)",
-      "payoutDays": "Conforme regulamento 5PI",
+      "payoutDays": "Fase 1 sem saque · Real Definitiva: até 5º dia útil via PIX",
       "sourceUrl": "https://5pi.com.br",
       "rulesUrl": "https://5pi.com.br/regulamento",
       "reviewedAt": "2026-12-29",
       "notes": "Maior plano Private sem prazo e sem meta fixa (250 ct). Stop diário de 20% (R$ 15.000).",
-      "redFlags": ["Stop diário de 20% (R$ 15.000)", "Mínimo de 10 dias operados"]
+      "redFlags": [
+        "Stop diário de 20% (R$ 15.000)",
+        "Mínimo de 10 dias operados"
+      ]
     },
     {
       "id": "euroinvest-lite",
@@ -1909,12 +2074,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Prazo ilimitado, sem stop diário e 1 reset na avaliação. Drawdown total R$ 2.025 (R$ 1.350 base + R$ 675 margem turbinada). Rocket/Profit One grátis.",
-      "redFlags": ["Repasse padrão de 85% (opcional até 95%)", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85% (opcional até 95%)",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-junior",
@@ -1940,12 +2108,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Prazo ilimitado, sem stop diário e 1 reset. Drawdown total R$ 2.850 (R$ 1.900 base + R$ 950 turbinada). Meta/DD 0,49x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-pleno",
@@ -1971,12 +2142,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Prazo ilimitado, sem stop diário e 1 reset. Drawdown total R$ 4.500 (R$ 3.000 base + R$ 1.500 turbinada). Meta/DD 0,67x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-senior",
@@ -2002,12 +2176,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Prazo ilimitado, sem stop diário e 1 reset. Drawdown total R$ 7.500 (R$ 5.000 base + R$ 2.500 turbinada). Meta/DD 0,67x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-master",
@@ -2033,12 +2210,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Alta Performance sem prazo e sem stop diário. Drawdown total R$ 12.000 (R$ 8.000 base + R$ 4.000 turbinada). Meta/DD 0,67x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-platinum",
@@ -2064,12 +2244,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Alta Performance sem prazo e sem stop diário. Drawdown total R$ 15.000 (R$ 10.000 base + R$ 5.000 turbinada). Meta/DD 0,67x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-expert",
@@ -2095,12 +2278,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Alta Performance sem prazo e sem stop diário. Drawdown total R$ 18.000 (R$ 12.000 base + R$ 6.000 turbinada). Meta/DD 0,67x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-premium",
@@ -2126,12 +2312,15 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "85% padrão (até 95% com adicional) · Saque Diário na patrocinada",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Fechamento dia 10 · pago dias 11 a 17 (stop diário 25% pós-exame)",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Maior plano Alta Performance sem prazo (95 ct). Drawdown total R$ 22.500 (R$ 15.000 base + R$ 7.500 turbinada). Meta/DD 0,67x.",
-      "redFlags": ["Repasse padrão de 85%", "Mínimo de 5 dias positivos"]
+      "redFlags": [
+        "Repasse padrão de 85%",
+        "Mínimo de 5 dias positivos"
+      ]
     },
     {
       "id": "euroinvest-europass-05",
@@ -2155,12 +2344,14 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "Direto sem avaliação · Saque Diário após gatilho · 85% a 95%",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Europass: após gatilho de lucro · stop diário 25% no Sim. Remunerado",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Europass direto sem avaliação (5 ct). Gatilho/Meta de R$ 1.500 e limite de perda total de R$ 1.500.",
-      "redFlags": ["Repasse padrão de 85%"]
+      "redFlags": [
+        "Repasse padrão de 85%"
+      ]
     },
     {
       "id": "euroinvest-europass-10",
@@ -2184,12 +2375,14 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "Direto sem avaliação · Saque Diário após gatilho · 85% a 95%",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Europass: após gatilho de lucro · stop diário 25% no Sim. Remunerado",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Europass direto sem avaliação (10 ct). Gatilho/Meta de R$ 2.500 e limite de perda total de R$ 2.500.",
-      "redFlags": ["Repasse padrão de 85%"]
+      "redFlags": [
+        "Repasse padrão de 85%"
+      ]
     },
     {
       "id": "euroinvest-europass-20",
@@ -2213,12 +2406,14 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "Direto sem avaliação · Saque Diário após gatilho · 85% a 95%",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Europass: após gatilho de lucro · stop diário 25% no Sim. Remunerado",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Europass direto sem avaliação (20 ct). Gatilho/Meta de R$ 3.500 e limite de perda total de R$ 3.500.",
-      "redFlags": ["Repasse padrão de 85%"]
+      "redFlags": [
+        "Repasse padrão de 85%"
+      ]
     },
     {
       "id": "euroinvest-europass-30",
@@ -2242,12 +2437,14 @@
       "closeTime": "17:45",
       "payoutPct": 85,
       "payoutNote": "Direto sem avaliação · Saque Diário após gatilho · 85% a 95%",
-      "payoutDays": "Saque Diário",
+      "payoutDays": "Europass: após gatilho de lucro · stop diário 25% no Sim. Remunerado",
       "sourceUrl": "https://euroinvest.com.br",
       "rulesUrl": "https://euroinvest.com.br/regulamento/",
       "reviewedAt": "2026-12-29",
       "notes": "Europass direto sem avaliação (30 ct). Gatilho/Meta de R$ 5.500 e limite de perda total de R$ 5.500.",
-      "redFlags": ["Repasse padrão de 85%"]
+      "redFlags": [
+        "Repasse padrão de 85%"
+      ]
     },
     {
       "id": "zero7-trainee",
@@ -2265,18 +2462,23 @@
       "maxContracts": 3,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Máx. 3 contas por CPF · 30d para ativar",
+      "consistencyRule": "Incubadora: regra 50% · mín. 10 pregões/ciclo de 30d · máx. 3 contas/CPF",
       "newsRule": "Conforme regulamento Zero7",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 100,
-      "payoutNote": "100% em conta real · Profit One grátis 30d",
-      "payoutDays": "Conforme regulamento Zero7",
+      "payoutNote": "100% em conta real (conforme plano) · Profit/BlackArrow conforme oferta",
+      "payoutDays": "Solicitar último dia útil do mês · pago até 5º dia útil seguinte",
       "sourceUrl": "https://zero7.com.br",
       "rulesUrl": "https://zero7.com.br/regulamento",
       "reviewedAt": "2026-12-29",
-      "notes": "Prazo ilimitado. Limite total 8 contratos (3 WDO / 5 WIN). Sem stop diário na avaliação; stop diário de R$ 247 válido na conta real.",
-      "redFlags": ["Stop diário de R$ 247 na conta real", "Limite específico de 3 WDO / 5 WIN"]
+      "notes": "Prazo ilimitado na avaliação. Contratos: 8 total (5 WIN / 3 WDO). Perda diária R$ 247 na Avaliação e Incubadora (bloqueia o dia sem eliminar; perda máxima elimina). Incubadora: ciclos de 30d corridos, mín. 10 pregões, regra dos 50%; ciclo positivo zera e negativo carrega para o próximo. Conta Real: confirmar limite diário no termo individual. Ativação geral: até 90d após compra.",
+      "redFlags": [
+        "Perda diária R$ 247 (bloqueia o dia na Avaliação/Incubadora; confirmar valor na Conta Real)",
+        "Contratos separados: 8 total (5 WIN / 3 WDO)",
+        "Incubadora: regra 50% — ciclo positivo zera, mas perda carrega para o próximo ciclo",
+        "Máximo de 3 contas ativas por CPF · ativação até 90 dias (confirmar se houver prazo promocional menor)"
+      ]
     },
     {
       "id": "zero7-junior",
@@ -2294,18 +2496,23 @@
       "maxContracts": 6,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Máx. 3 contas por CPF · 30d para ativar",
+      "consistencyRule": "Incubadora: regra 50% · mín. 10 pregões/ciclo de 30d · máx. 3 contas/CPF",
       "newsRule": "Conforme regulamento Zero7",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 100,
-      "payoutNote": "100% em conta real · Profit One grátis 30d",
-      "payoutDays": "Conforme regulamento Zero7",
+      "payoutNote": "100% em conta real (conforme plano) · Profit/BlackArrow conforme oferta",
+      "payoutDays": "Solicitar último dia útil do mês · pago até 5º dia útil seguinte",
       "sourceUrl": "https://zero7.com.br",
       "rulesUrl": "https://zero7.com.br/regulamento",
       "reviewedAt": "2026-12-29",
-      "notes": "Prazo ilimitado. Limite total 16 contratos (6 WDO / 10 WIN). Sem stop diário na avaliação; stop diário de R$ 497 na conta real.",
-      "redFlags": ["Stop diário de R$ 497 na conta real", "Limite específico de 6 WDO / 10 WIN"]
+      "notes": "Prazo ilimitado na avaliação. Contratos: 16 total (10 WIN / 6 WDO). Perda diária R$ 497 na Avaliação e Incubadora (bloqueia o dia sem eliminar; perda máxima elimina). Incubadora: ciclos de 30d corridos, mín. 10 pregões, regra dos 50%; ciclo positivo zera e negativo carrega para o próximo. Conta Real: confirmar limite diário no termo individual. Ativação geral: até 90d após compra.",
+      "redFlags": [
+        "Perda diária R$ 497 (bloqueia o dia na Avaliação/Incubadora; confirmar valor na Conta Real)",
+        "Contratos separados: 16 total (10 WIN / 6 WDO)",
+        "Incubadora: regra 50% — ciclo positivo zera, mas perda carrega para o próximo ciclo",
+        "Máximo de 3 contas ativas por CPF · ativação até 90 dias (confirmar se houver prazo promocional menor)"
+      ]
     },
     {
       "id": "zero7-pleno",
@@ -2320,21 +2527,26 @@
       "drawdown": 4997,
       "ddType": "Estático",
       "dailyStop": 1247,
-      "maxContracts": 18,
+      "maxContracts": 15,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Máx. 3 contas por CPF · 30d para ativar",
+      "consistencyRule": "Incubadora: regra 50% · mín. 10 pregões/ciclo de 30d · máx. 3 contas/CPF",
       "newsRule": "Conforme regulamento Zero7",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 100,
-      "payoutNote": "100% em conta real · Profit One grátis 30d",
-      "payoutDays": "Conforme regulamento Zero7",
+      "payoutNote": "100% em conta real (conforme plano) · Profit/BlackArrow conforme oferta",
+      "payoutDays": "Solicitar último dia útil do mês · pago até 5º dia útil seguinte",
       "sourceUrl": "https://zero7.com.br",
       "rulesUrl": "https://zero7.com.br/regulamento",
       "reviewedAt": "2026-12-29",
-      "notes": "Prazo ilimitado. Limite total 48 contratos (18 WDO / 30 WIN). Sem stop diário na avaliação; stop diário de R$ 1.247 na conta real.",
-      "redFlags": ["Stop diário de R$ 1.247 na conta real", "Limite específico de 18 WDO / 30 WIN"]
+      "notes": "Prazo ilimitado na avaliação. Contratos: 40 total (25 WIN / 15 WDO). Perda diária R$ 1.247 na Avaliação e Incubadora (bloqueia o dia sem eliminar; perda máxima elimina). Incubadora: ciclos de 30d corridos, mín. 10 pregões, regra dos 50%; ciclo positivo zera e negativo carrega para o próximo. Conta Real: confirmar limite diário no termo individual. Ativação geral: até 90d após compra.",
+      "redFlags": [
+        "Perda diária R$ 1.247 (bloqueia o dia na Avaliação/Incubadora; confirmar valor na Conta Real)",
+        "Contratos separados: 40 total (25 WIN / 15 WDO)",
+        "Incubadora: regra 50% — ciclo positivo zera, mas perda carrega para o próximo ciclo",
+        "Máximo de 3 contas ativas por CPF · ativação até 90 dias (confirmar se houver prazo promocional menor)"
+      ]
     },
     {
       "id": "zero7-senior",
@@ -2352,18 +2564,23 @@
       "maxContracts": 30,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Máx. 3 contas por CPF · 30d para ativar",
+      "consistencyRule": "Incubadora: regra 50% · mín. 10 pregões/ciclo de 30d · máx. 3 contas/CPF",
       "newsRule": "Conforme regulamento Zero7",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 100,
-      "payoutNote": "100% em conta real · Profit One grátis 30d",
-      "payoutDays": "Conforme regulamento Zero7",
+      "payoutNote": "100% em conta real (conforme plano) · Profit/BlackArrow conforme oferta",
+      "payoutDays": "Solicitar último dia útil do mês · pago até 5º dia útil seguinte",
       "sourceUrl": "https://zero7.com.br",
       "rulesUrl": "https://zero7.com.br/regulamento",
       "reviewedAt": "2026-12-29",
-      "notes": "Prazo ilimitado. Limite total 80 contratos (30 WDO / 50 WIN). Sem stop diário na avaliação; stop diário de R$ 2.497 na conta real.",
-      "redFlags": ["Stop diário de R$ 2.497 na conta real", "Limite específico de 30 WDO / 50 WIN"]
+      "notes": "Prazo ilimitado na avaliação. Contratos: 80 total (50 WIN / 30 WDO). Perda diária R$ 2.497 na Avaliação e Incubadora (bloqueia o dia sem eliminar; perda máxima elimina). Incubadora: ciclos de 30d corridos, mín. 10 pregões, regra dos 50%; ciclo positivo zera e negativo carrega para o próximo. Conta Real: confirmar limite diário no termo individual. Ativação geral: até 90d após compra.",
+      "redFlags": [
+        "Perda diária R$ 2.497 (bloqueia o dia na Avaliação/Incubadora; confirmar valor na Conta Real)",
+        "Contratos separados: 80 total (50 WIN / 30 WDO)",
+        "Incubadora: regra 50% — ciclo positivo zera, mas perda carrega para o próximo ciclo",
+        "Máximo de 3 contas ativas por CPF · ativação até 90 dias (confirmar se houver prazo promocional menor)"
+      ]
     },
     {
       "id": "zero7-expert",
@@ -2381,18 +2598,23 @@
       "maxContracts": 45,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Máx. 3 contas por CPF · 30d para ativar",
+      "consistencyRule": "Incubadora: regra 50% · mín. 10 pregões/ciclo de 30d · máx. 3 contas/CPF",
       "newsRule": "Conforme regulamento Zero7",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 100,
-      "payoutNote": "100% em conta real · Profit One grátis 30d",
-      "payoutDays": "Conforme regulamento Zero7",
+      "payoutNote": "100% em conta real (conforme plano) · Profit/BlackArrow conforme oferta",
+      "payoutDays": "Solicitar último dia útil do mês · pago até 5º dia útil seguinte",
       "sourceUrl": "https://zero7.com.br",
       "rulesUrl": "https://zero7.com.br/regulamento",
       "reviewedAt": "2026-12-29",
-      "notes": "Prazo ilimitado. Limite total 120 contratos (45 WDO / 75 WIN). Sem stop diário na avaliação; stop diário de R$ 3.747 na conta real.",
-      "redFlags": ["Stop diário de R$ 3.747 na conta real", "Limite específico de 45 WDO / 75 WIN"]
+      "notes": "Prazo ilimitado na avaliação. Contratos: 120 total (75 WIN / 45 WDO). Perda diária R$ 3.747 na Avaliação e Incubadora (bloqueia o dia sem eliminar; perda máxima elimina). Incubadora: ciclos de 30d corridos, mín. 10 pregões, regra dos 50%; ciclo positivo zera e negativo carrega para o próximo. Conta Real: confirmar limite diário no termo individual. Ativação geral: até 90d após compra.",
+      "redFlags": [
+        "Perda diária R$ 3.747 (bloqueia o dia na Avaliação/Incubadora; confirmar valor na Conta Real)",
+        "Contratos separados: 120 total (75 WIN / 45 WDO)",
+        "Incubadora: regra 50% — ciclo positivo zera, mas perda carrega para o próximo ciclo",
+        "Máximo de 3 contas ativas por CPF · ativação até 90 dias (confirmar se houver prazo promocional menor)"
+      ]
     },
     {
       "id": "zero7-master",
@@ -2410,18 +2632,23 @@
       "maxContracts": 60,
       "minDays": null,
       "maxDays": null,
-      "consistencyRule": "Máx. 3 contas por CPF · 30d para ativar",
+      "consistencyRule": "Incubadora: regra 50% · mín. 10 pregões/ciclo de 30d · máx. 3 contas/CPF",
       "newsRule": "Conforme regulamento Zero7",
       "overnightRule": "Não permitido",
       "closeTime": "17:45",
       "payoutPct": 100,
-      "payoutNote": "100% em conta real · Profit One grátis 30d",
-      "payoutDays": "Conforme regulamento Zero7",
+      "payoutNote": "100% em conta real (conforme plano) · Profit/BlackArrow conforme oferta",
+      "payoutDays": "Solicitar último dia útil do mês · pago até 5º dia útil seguinte",
       "sourceUrl": "https://zero7.com.br",
       "rulesUrl": "https://zero7.com.br/regulamento",
       "reviewedAt": "2026-12-29",
-      "notes": "Prazo ilimitado. Limite total 160 contratos (60 WDO / 100 WIN). Sem stop diário na avaliação; stop diário de R$ 4.997 na conta real.",
-      "redFlags": ["Stop diário de R$ 4.997 na conta real", "Limite específico de 60 WDO / 100 WIN"]
+      "notes": "Prazo ilimitado na avaliação. Contratos: 160 total (100 WIN / 60 WDO). Perda diária R$ 4.997 na Avaliação e Incubadora (bloqueia o dia sem eliminar; perda máxima elimina). Incubadora: ciclos de 30d corridos, mín. 10 pregões, regra dos 50%; ciclo positivo zera e negativo carrega para o próximo. Conta Real: confirmar limite diário no termo individual. Ativação geral: até 90d após compra.",
+      "redFlags": [
+        "Perda diária R$ 4.997 (bloqueia o dia na Avaliação/Incubadora; confirmar valor na Conta Real)",
+        "Contratos separados: 160 total (100 WIN / 60 WDO)",
+        "Incubadora: regra 50% — ciclo positivo zera, mas perda carrega para o próximo ciclo",
+        "Máximo de 3 contas ativas por CPF · ativação até 90 dias (confirmar se houver prazo promocional menor)"
+      ]
     }
   ]
 }

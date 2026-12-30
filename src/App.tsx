@@ -401,7 +401,9 @@ export default function App() {
     setFirmSources(catalog.firmSources ?? []);
     setCatalogUpdatedAt(catalog.updatedAt || todayIso);
     localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
-    showToast(catalog.dailySync?.lastMessage || 'Catálogo atualizado.');
+    const message = catalog.dailySync?.lastMessage || 'Catálogo atualizado.';
+    showToast(message);
+    return message;
   }, [todayIso, showToast]);
 
   const handleResetCatalog = useCallback(async () => {
@@ -477,16 +479,6 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {userCanImport && (
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(true)}
-                className="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                Importar planos
-              </button>
-            )}
-
             {firebaseUser ? (
               <div className="flex items-center gap-2">
                 <div className="hidden sm:flex flex-col items-end leading-tight">
@@ -641,8 +633,11 @@ export default function App() {
 
             {safeActiveTab === 'regulamentos' && canAccessTab(role, 'regulamentos') && (
               <RegulationsView
-                metricsList={metricsList}
+                allPlans={plans}
+                canEdit={userCanImport}
+                onlyLvlActive={onlyLvlActive}
                 onEditPlan={(plan) => setEditorState({ open: true, plan })}
+                onOpenRisk={handleOpenRisk}
               />
             )}
 

@@ -1,12 +1,21 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  initializeFirestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// Always bind explicitly to the provisioned Enterprise Firestore database ID
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Bind explicitly to the provisioned Enterprise Firestore database ID and force long-polling
+// so proxies, extensions, or sandboxed iframes do not stall streaming WebChannel responses.
+export const db = initializeFirestore(
+  app,
+  { experimentalForceLongPolling: true },
+  firebaseConfig.firestoreDatabaseId,
+);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
@@ -37,6 +46,23 @@ export interface FirestoreErrorInfo {
       photoUrl: string | null;
     }>;
   };
+}
+
+export function isFirestoreOfflineError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code).toLowerCase()
+      : '';
+  if (code === 'unavailable' || code === 'deadline-exceeded') {
+    return true;
+  }
+  const message =
+    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return (
+    message.includes('the client is offline') ||
+    message.includes('could not reach cloud firestore backend') ||
+    message.includes('client is offline')
+  );
 }
 
 export function handleFirestoreError(
@@ -71,8 +97,10 @@ async function testConnection() {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+    if (isFirestoreOfflineError(error)) {
+      console.warn(
+        'Não foi possível conectar ao Cloud Firestore agora. Operando em modo offline até restabelecer a conexão.',
+      );
     }
     // Permission errors on /test/connection are expected due to default-deny rules and confirm live connectivity.
   }

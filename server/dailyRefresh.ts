@@ -28,11 +28,35 @@ export type FirmCrawlExecutor = (firm: ResearchedFirmSummary) => Promise<{
   message: string;
 }>;
 
+const DEFAULT_FIRM_TIMEOUT_MS = 35_000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+function defaultIdleMessage(aiConfigured: boolean, lastRunAt: string | null): string {
+  if (lastRunAt) {
+    return 'Catálogo sincronizado automaticamente no servidor.';
+  }
+  return aiConfigured
+    ? 'Sincronização diária automática agendada (a cada 24h).'
+    : 'Catálogo central ativo e pronto para uso. A atualização automática dos sites não está disponível neste ambiente no momento.';
+}
+
 export class DailyCatalogService {
   private readonly baseCatalogPath: string;
   private readonly fallbackCatalogPath: string;
   private readonly cacheDir: string;
   private readonly cacheFilePath: string;
+  private readonly checkAiConfigured: () => boolean;
+  private readonly firmTimeoutMs: number;
 
   private activeCatalog: CatalogFile;
   private status: DailySyncStatus;
@@ -44,7 +68,9 @@ export class DailyCatalogService {
     baseCatalogPath: string;
     fallbackCatalogPath: string;
     cacheDir: string;
-    aiConfigured: boolean;
+    aiConfigured?: boolean;
+    isAiConfigured?: () => boolean;
+    firmTimeoutMs?: number;
   }) {
     this.baseCatalogPath = options.baseCatalogPath;
     this.fallbackCatalogPath = options.fallbackCatalogPath;
@@ -54,15 +80,19 @@ export class DailyCatalogService {
       throw new Error('Caminho de cache inválido.');
     }
     this.cacheFilePath = resolvedCache;
+    this.checkAiConfigured =
+      options.isAiConfigured ?? (() => Boolean(options.aiConfigured));
+    this.firmTimeoutMs = options.firmTimeoutMs ?? DEFAULT_FIRM_TIMEOUT_MS;
 
     this.activeCatalog = this.loadCatalogWithCache();
     const firms = mergeFirmSources(this.activeCatalog.plans);
     const cachedMeta = this.readCacheSnapshot();
     const lastRunAt = cachedMeta?.lastRunAt ?? null;
+    const aiReady = this.checkAiConfigured();
 
     this.status = {
       enabled: true,
-      aiConfigured: options.aiConfigured,
+      aiConfigured: aiReady,
       intervalHours: 24,
       running: false,
       lastRunAt,
@@ -73,11 +103,7 @@ export class DailyCatalogService {
       firmsUpdated: cachedMeta?.firmResults.filter((r) => r.ok).length ?? 0,
       plansUpdated:
         cachedMeta?.firmResults.reduce((acc, r) => acc + r.added + r.updated, 0) ?? 0,
-      lastMessage: lastRunAt
-        ? 'Catálogo sincronizado automaticamente no servidor.'
-        : options.aiConfigured
-          ? 'Sincronização diária automática agendada (a cada 24h).'
-          : 'Catálogo central ativo. Configure GEMINI_API_KEY no servidor para habilitar varredura diária automática dos sites.',
+      lastMessage: defaultIdleMessage(aiReady, lastRunAt),
       firmResults: cachedMeta?.firmResults ?? [],
     };
   }
@@ -123,12 +149,17 @@ export class DailyCatalogService {
     };
   }
 
+  public isRunning(): boolean {
+    return Boolean(this.inFlightRefresh);
+  }
+
   public getCatalogResponse(): CatalogApiResponse {
     const firmSources = mergeFirmSources(this.activeCatalog.plans);
+    const liveStatus = this.getStatus();
     return {
       ...this.activeCatalog,
       dailySync: {
-        ...this.status,
+        ...liveStatus,
         firmsTotal: firmSources.length,
       },
       firmSources,
@@ -136,7 +167,15 @@ export class DailyCatalogService {
   }
 
   public getStatus(): DailySyncStatus {
-    return { ...this.status };
+    const aiReady = this.checkAiConfigured();
+    const status: DailySyncStatus = {
+      ...this.status,
+      aiConfigured: aiReady,
+    };
+    if (!status.running && !status.lastRunAt) {
+      status.lastMessage = defaultIdleMessage(aiReady, null);
+    }
+    return status;
   }
 
   public startDailyScheduler(executor: FirmCrawlExecutor): void {
@@ -145,16 +184,18 @@ export class DailyCatalogService {
     const lastMs = this.status.lastRunAt ? new Date(this.status.lastRunAt).getTime() : 0;
     const isStale = !lastMs || Date.now() - lastMs >= DAILY_REFRESH_INTERVAL_MS;
 
-    if (this.status.aiConfigured && isStale) {
+    if (this.checkAiConfigured() && isStale) {
       // Run first daily check shortly after boot without blocking server startup
       const bootTimer = setTimeout(() => {
-        void this.refreshAllFirms(executor, { manual: false });
+        if (this.checkAiConfigured()) {
+          void this.refreshAllFirms(executor, { manual: false });
+        }
       }, 15_000);
       bootTimer.unref();
     }
 
     this.timer = setInterval(() => {
-      if (this.status.aiConfigured) {
+      if (this.checkAiConfigured()) {
         void this.refreshAllFirms(executor, { manual: false });
       }
     }, DAILY_REFRESH_INTERVAL_MS);
@@ -199,10 +240,19 @@ export class DailyCatalogService {
       let totalTouched = 0;
       let okCount = 0;
 
-      for (const firm of firms) {
+      for (let idx = 0; idx < firms.length; idx += 1) {
+        const firm = firms[idx];
+        this.status = {
+          ...this.status,
+          lastMessage: `Verificando mesa ${idx + 1}/${firms.length}: ${firm.firm}...`,
+        };
         const checkedAt = new Date().toISOString();
         try {
-          const outcome = await executor(firm);
+          const outcome = await withTimeout(
+            executor(firm),
+            this.firmTimeoutMs,
+            `Tempo limite ao consultar ${firm.firm}.`,
+          );
           if (outcome.ok && outcome.drafts.length > 0) {
             const merged = upsertPlans(workingPlans, outcome.drafts, todayIso);
             workingPlans = merged.nextPlans;

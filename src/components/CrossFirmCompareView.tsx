@@ -25,6 +25,8 @@ import type {
 import { compareFirmsApi, DEFAULT_CROSS_FIRM_FILTERS } from '../lib/api';
 import { formatBRL, formatNumber, formatPct, formatPts, safeExternalUrl } from '../lib/format';
 import { isLvlPlan } from '../lib/access';
+import { parsePayoutSummary } from '../lib/payout';
+import { InfoTip } from './InfoTip';
 
 interface CrossFirmCompareViewProps {
   allPlans: PropPlan[];
@@ -49,6 +51,14 @@ const PRICE_PRESETS: Array<{ label: string; min: number | null; max: number | nu
   { label: 'R$ 300 – 600', min: 300, max: 600 },
   { label: 'R$ 600 – 1.200', min: 600, max: 1200 },
   { label: 'R$ 1.200+', min: 1200, max: null },
+];
+
+const LEVERAGE_PRESETS: Array<{ label: string; value: number | null }> = [
+  { label: 'Todas', value: null },
+  { label: '≥ 5x', value: 5 },
+  { label: '≥ 8x', value: 8 },
+  { label: '≥ 10x', value: 10 },
+  { label: '≥ 15x', value: 15 },
 ];
 
 function VerdictLabel({ verdict }: { verdict: Verdict }) {
@@ -146,6 +156,7 @@ export function CrossFirmCompareView({
       filters.maxTarget !== null ||
       filters.minPrice !== null ||
       filters.maxPrice !== null ||
+      filters.minLeverage !== null ||
       filters.priceBasis !== 'current' ||
       filters.onlyPromo ||
       filters.firms.length > 0 ||
@@ -179,9 +190,8 @@ export function CrossFirmCompareView({
         minPrice: null as number | null,
         maxLeverage: null as number | null,
         minTargetDd: null as number | null,
-        maxFolego: null as number | null,
+        maxContracts: null as number | null,
         maxPayout: null as number | null,
-        minDailyTarget: null as number | null,
       };
     }
     const prices = matrixItems
@@ -190,13 +200,15 @@ export function CrossFirmCompareView({
     const leverages = matrixItems
       .map((i) => i.effectiveLeverage)
       .filter((v): v is number => v !== null && Number.isFinite(v));
+    const basePayouts = matrixItems
+      .map((i) => parsePayoutSummary(i.metrics.plan).basePct)
+      .filter((v): v is number => v !== null && Number.isFinite(v));
     return {
       minPrice: prices.length > 0 ? Math.min(...prices) : null,
       maxLeverage: leverages.length > 0 ? Math.max(...leverages) : null,
       minTargetDd: Math.min(...matrixItems.map((i) => i.metrics.targetToDdRatio)),
-      maxFolego: Math.max(...matrixItems.map((i) => i.metrics.setup.folegoDays)),
-      maxPayout: Math.max(...matrixItems.map((i) => i.metrics.plan.payoutPct)),
-      minDailyTarget: Math.min(...matrixItems.map((i) => i.metrics.exactDailyTarget)),
+      maxContracts: Math.max(...matrixItems.map((i) => i.metrics.plan.maxContracts)),
+      maxPayout: basePayouts.length > 0 ? Math.max(...basePayouts) : null,
     };
   }, [matrixItems]);
 
@@ -264,12 +276,12 @@ export function CrossFirmCompareView({
         )}
       </section>
 
-      {/* Primary Filter Workbench: Target Size + Current/Promo Purchase Price */}
+      {/* Primary Filter Workbench: Target Size + Current/Promo Purchase Price + Min Leverage */}
       <section
-        aria-label="Filtros por meta e valor de compra"
+        aria-label="Filtros por meta, valor de compra e alavancagem"
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6"
       >
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Column 1: Target Size Filter */}
           <div className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
@@ -352,7 +364,7 @@ export function CrossFirmCompareView({
           </div>
 
           {/* Column 2: Purchase Price Filter (Promo vs Full) */}
-          <div className="space-y-3 lg:border-l lg:border-slate-200 dark:lg:border-slate-800 lg:pl-8">
+          <div className="space-y-3 lg:border-l lg:border-slate-200 dark:lg:border-slate-800 lg:pl-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Valor de compra no momento (R$)
@@ -470,6 +482,65 @@ export function CrossFirmCompareView({
               </label>
             </div>
           </div>
+
+          {/* Column 3: Minimum Leverage Filter (DD ÷ Price >= X) */}
+          <div className="space-y-3 lg:border-l lg:border-slate-200 dark:lg:border-slate-800 lg:pl-6">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Alavancagem (DD ÷ Preço)
+              </h2>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Mínimo ≥ X
+              </span>
+            </div>
+
+            <label className="block">
+              <span className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
+                Alavancagem mínima (≥ x)
+              </span>
+              <input
+                type="number"
+                min={0}
+                step={0.5}
+                placeholder="Ex: 8"
+                aria-label="Alavancagem mínima DD dividido por Preço"
+                value={filters.minLeverage ?? ''}
+                onChange={(e) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    minLeverage: parseOptionalInput(e.target.value),
+                  }))
+                }
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {LEVERAGE_PRESETS.map((preset) => {
+                const active = filters.minLeverage === preset.value;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setFilters((prev) => ({ ...prev, minLeverage: preset.value }))
+                    }
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      active
+                        ? 'bg-teal-700 text-white dark:bg-teal-600'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+              Ex.: ≥ 10x exige Stop Máx. (DD) pelo menos 10 vezes maior que o valor pago.
+            </p>
+          </div>
         </div>
 
         {/* Secondary Bar: Distinct Firms Toggle + Format + Sort + Search */}
@@ -540,7 +611,7 @@ export function CrossFirmCompareView({
               <option value="all">Todas as modalidades</option>
               <option value="sem_prazo">Sem Prazo</option>
               <option value="prazo_fixo">Prazo Fixo (30d / 60d)</option>
-              <option value="direto_remunerado">Direto / Remunerado / FastTrack</option>
+              <option value="direto_remunerado">Simulador Remunerado</option>
             </select>
 
             <select
@@ -742,6 +813,11 @@ export function CrossFirmCompareView({
                             >
                               {formatBRL(item.effectivePrice)}
                             </div>
+                            {item.activationFee > 0 && (
+                              <div className="text-[11px] font-sans text-amber-700 dark:text-amber-400 mt-0.5">
+                                incl. ativação {formatBRL(item.activationFee, false)}
+                              </div>
+                            )}
                             {item.hasPromo && item.fullPrice !== null && item.savingsPct !== null && (
                               <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 mt-0.5">
                                 <span className="line-through font-mono">
@@ -791,6 +867,29 @@ export function CrossFirmCompareView({
 
                     <tr>
                       <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                        Limite de contratos
+                      </td>
+                      {matrixItems.map((item) => {
+                        const isBest =
+                          matrixWinners.maxContracts !== null &&
+                          item.metrics.plan.maxContracts === matrixWinners.maxContracts;
+                        return (
+                          <td
+                            key={item.metrics.plan.id}
+                            className={`py-2.5 px-4 font-mono tabular-nums ${
+                              isBest
+                                ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-900 dark:text-slate-100'
+                            }`}
+                          >
+                            {item.metrics.plan.maxContracts} ct
+                          </td>
+                        );
+                      })}
+                    </tr>
+
+                    <tr>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
                         Alavancagem (DD ÷ Preço)
                       </td>
                       {matrixItems.map((item) => {
@@ -817,7 +916,25 @@ export function CrossFirmCompareView({
 
                     <tr>
                       <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                        Relação Meta / Stop Máx.
+                        <span className="inline-flex items-center gap-1">
+                          Relação Meta / Stop Máx.
+                          <InfoTip label="Explicar Relação Meta / Stop Máx.">
+                            <div className="space-y-1">
+                              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                Meta ÷ Stop Máx. (DD)
+                              </div>
+                              <p>
+                                Mostra quanto você precisa ganhar para cada R$ 1,00 de limite de perda.
+                              </p>
+                              <p>
+                                <strong className="text-emerald-700 dark:text-emerald-400">&lt; 1,00x</strong>: stop maior que a meta (mais folga para aprovar).
+                              </p>
+                              <p>
+                                <strong className="text-amber-700 dark:text-amber-400">&gt; 1,00x</strong>: meta maior que o stop (mais exigente).
+                              </p>
+                            </div>
+                          </InfoTip>
+                        </span>
                       </td>
                       {matrixItems.map((item) => {
                         const isBest =
@@ -839,57 +956,13 @@ export function CrossFirmCompareView({
                     </tr>
 
                     <tr>
-                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                        Gestão ({profile.asset})
-                      </td>
-                      {matrixItems.map((item) => {
-                        const { setup, effectiveAsset } = item.metrics;
-                        return (
-                          <td key={item.metrics.plan.id} className="py-2.5 px-4 align-top">
-                            <div className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                              {setup.contracts} ct · {setup.opsPerDay} op/d
-                            </div>
-                            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                              Stop {formatPts(setup.ptsPerOpStop, effectiveAsset)} · máx. {item.metrics.plan.maxContracts} ct
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
-                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                        Meta diária / Fôlego
-                      </td>
-                      {matrixItems.map((item) => {
-                        const isBestFolego =
-                          matrixWinners.maxFolego !== null &&
-                          Math.abs(item.metrics.setup.folegoDays - matrixWinners.maxFolego) < 0.1;
-                        return (
-                          <td key={item.metrics.plan.id} className="py-2.5 px-4 font-mono tabular-nums align-top">
-                            <div className="text-slate-900 dark:text-slate-100">
-                              {formatBRL(item.metrics.exactDailyTarget)}/dia
-                            </div>
-                            <div
-                              className={`text-[11px] ${
-                                isBestFolego
-                                  ? 'font-semibold text-emerald-700 dark:text-emerald-400'
-                                  : 'text-slate-500 dark:text-slate-400'
-                              }`}
-                            >
-                              {formatNumber(item.metrics.setup.folegoDays, 1)} stops de fôlego
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-
-                    <tr>
                       <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">Repasse</td>
                       {matrixItems.map((item) => {
+                        const payout = parsePayoutSummary(item.metrics.plan);
                         const isBest =
                           matrixWinners.maxPayout !== null &&
-                          item.metrics.plan.payoutPct === matrixWinners.maxPayout;
+                          payout.basePct !== null &&
+                          payout.basePct === matrixWinners.maxPayout;
                         return (
                           <td key={item.metrics.plan.id} className="py-2.5 px-4 align-top">
                             <div
@@ -899,11 +972,17 @@ export function CrossFirmCompareView({
                                   : 'text-slate-900 dark:text-slate-100'
                               }`}
                             >
-                              {formatPct(item.metrics.plan.payoutPct, 0)}
+                              {payout.headline}
                             </div>
-                            {item.metrics.plan.payoutNote && (
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {item.metrics.plan.payoutNote}
+                            {payout.exceptionNote && (
+                              <div
+                                className={`text-[11px] leading-snug mt-0.5 ${
+                                  payout.isPromoException || payout.isConditional
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                                }`}
+                              >
+                                {payout.exceptionNote}
                               </div>
                             )}
                           </td>
@@ -912,7 +991,30 @@ export function CrossFirmCompareView({
                     </tr>
 
                     <tr>
-                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">Veredicto & Links</td>
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          Veredicto & Links
+                          <InfoTip label="Como o veredito é calculado">
+                            <div className="space-y-1">
+                              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                Critério do veredito (nota 0–100)
+                              </div>
+                              <p>
+                                Avalia alavancagem (DD ÷ preço), relação Meta/Stop, compatibilidade com seu capital e perfil, fôlego de stops, saúde da gestão, tipo de drawdown, repasse, prazo, consistência e taxa de ativação.
+                              </p>
+                              <p>
+                                <strong className="text-emerald-700 dark:text-emerald-400">Vale a Pena</strong>: nota ≥ 72, sem Trailing Intradiário e gestão não pesada.
+                              </p>
+                              <p>
+                                <strong className="text-amber-700 dark:text-amber-400">Avaliar</strong>: nota entre 50 e 71 (ou preço pendente).
+                              </p>
+                              <p>
+                                <strong className="text-red-700 dark:text-red-400">Arriscado</strong>: nota &lt; 50, Trailing Intradiário ou gestão pesada.
+                              </p>
+                            </div>
+                          </InfoTip>
+                        </span>
+                      </td>
                       {matrixItems.map((item) => {
                         const { plan } = item.metrics;
                         const sourceLink = safeExternalUrl(plan.sourceUrl);
@@ -982,7 +1084,7 @@ export function CrossFirmCompareView({
                       <th className="py-3 px-3 text-right font-medium">Meta</th>
                       <th className="py-3 px-3 text-right font-medium">Stop Máx. (DD)</th>
                       <th className="py-3 px-3 text-right font-medium">DD ÷ Preço</th>
-                      <th className="py-3 px-3 text-right font-medium">Gestão</th>
+                      <th className="py-3 px-3 text-right font-medium">Contratos / Prazo</th>
                       <th className="py-3 px-3 text-right font-medium">Repasse</th>
                       <th className="py-3 px-3 text-right font-medium">Ações</th>
                     </tr>
@@ -1028,6 +1130,11 @@ export function CrossFirmCompareView({
                               <div className="font-semibold text-slate-900 dark:text-slate-100">
                                 {formatBRL(item.effectivePrice)}
                               </div>
+                              {item.activationFee > 0 && (
+                                <div className="text-[11px] font-sans text-amber-700 dark:text-amber-400">
+                                  incl. ativação {formatBRL(item.activationFee, false)}
+                                </div>
+                              )}
                               {item.hasPromo && (
                                 <div className="text-[11px] font-sans text-emerald-700 dark:text-emerald-400">
                                   {item.fullPrice !== null && item.savingsPct !== null ? (
@@ -1066,17 +1173,29 @@ export function CrossFirmCompareView({
 
                             <td className="py-3 px-3 text-right font-mono tabular-nums">
                               <div className="text-slate-900 dark:text-slate-100">
-                                {setup.contracts} ct · {setup.opsPerDay} op/d
+                                até {plan.maxContracts} ct
                               </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                Stop {formatPts(setup.ptsPerOpStop, effectiveAsset)} · {formatNumber(setup.folegoDays, 1)} stops
+                              <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400">
+                                {plan.maxDays ? `Prazo ${plan.maxDays}d` : 'Sem prazo'}
                               </div>
                             </td>
 
                             <td className="py-3 px-3 text-right font-mono tabular-nums">
-                              <div className="text-slate-900 dark:text-slate-100">
-                                {formatPct(plan.payoutPct, 0)}
-                              </div>
+                              {(() => {
+                                const payout = parsePayoutSummary(plan);
+                                return (
+                                  <>
+                                    <div className="text-slate-900 dark:text-slate-100">
+                                      {payout.headline}
+                                    </div>
+                                    {(payout.isPromoException || payout.isConditional) && (
+                                      <div className="text-[10px] font-sans text-amber-700 dark:text-amber-400">
+                                        {payout.isPromoException ? 'exceção promo' : 'condicional'}
+                                      </div>
+                                    )}
+                                  </>
+                                );
+                              })()}
                               <div className="text-[11px] font-sans">
                                 <VerdictLabel verdict={verdict} />
                               </div>
@@ -1131,7 +1250,15 @@ export function CrossFirmCompareView({
                                         {plan.dailyStop ? ` · Stop diário mesa ${formatBRL(plan.dailyStop, false)}` : ''}
                                       </div>
                                       {plan.consistencyRule && <div>Consistência: {plan.consistencyRule}</div>}
-                                      {plan.payoutNote && <div>Repasse: {plan.payoutNote}</div>}
+                                      {(() => {
+                                        const payout = parsePayoutSummary(plan);
+                                        return (
+                                          <div>
+                                            Repasse: {payout.headline}
+                                            {payout.exceptionNote ? ` · ${payout.exceptionNote}` : ''}
+                                          </div>
+                                        );
+                                      })()}
                                       {plan.notes && <div>{plan.notes}</div>}
                                       {plan.redFlags && plan.redFlags.length > 0 && (
                                         <div className="text-amber-700 dark:text-amber-400">

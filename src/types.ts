@@ -181,6 +181,8 @@ export interface PlanMetrics {
   netTargetAfterCosts: number;
   grossTargetNeeded: number;
   targetToDdRatio: number;
+  activationFee: number;
+  totalFee: number | null;
   costPer1kDd: number | null;
   leverageMultiple: number | null;
   planFormat: PlanFormat;
@@ -417,6 +419,7 @@ export interface CrossFirmCompareFilters {
   maxTarget: number | null;
   minPrice: number | null;
   maxPrice: number | null;
+  minLeverage: number | null;
   priceBasis: CrossFirmPriceBasis;
   onlyPromo: boolean;
   firms: string[];
@@ -429,6 +432,7 @@ export interface CrossFirmPlanItem {
   metrics: PlanMetrics;
   effectivePrice: number | null;
   fullPrice: number | null;
+  activationFee: number;
   hasPromo: boolean;
   savingsAmount: number | null;
   savingsPct: number | null;

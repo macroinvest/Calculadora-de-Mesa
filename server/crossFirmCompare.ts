@@ -16,6 +16,7 @@ export const DEFAULT_CROSS_FIRM_FILTERS: CrossFirmCompareFilters = {
   maxTarget: null,
   minPrice: null,
   maxPrice: null,
+  minLeverage: null,
   priceBasis: 'current',
   onlyPromo: false,
   firms: [],
@@ -72,6 +73,7 @@ export function sanitizeCrossFirmFilters(raw: unknown): CrossFirmCompareFilters 
     [minPrice, maxPrice] = [maxPrice, minPrice];
   }
 
+  const minLeverage = optionalPositiveNumber(src.minLeverage, 1_000);
   const priceBasis: CrossFirmPriceBasis = src.priceBasis === 'full' ? 'full' : 'current';
   const format = VALID_FORMATS.has(src.format as 'all' | PlanFormat)
     ? (src.format as 'all' | PlanFormat)
@@ -99,6 +101,7 @@ export function sanitizeCrossFirmFilters(raw: unknown): CrossFirmCompareFilters 
     maxTarget,
     minPrice,
     maxPrice,
+    minLeverage,
     priceBasis,
     onlyPromo: Boolean(src.onlyPromo),
     firms,
@@ -113,30 +116,40 @@ function buildCrossFirmItem(
   priceBasis: CrossFirmPriceBasis,
 ): CrossFirmPlanItem {
   const { plan, isPromoExpired } = metrics;
+  const activationFee =
+    typeof plan.activationFee === 'number' &&
+    Number.isFinite(plan.activationFee) &&
+    plan.activationFee > 0
+      ? plan.activationFee
+      : 0;
   const currentFee =
     plan.fee !== null && plan.fee !== undefined && Number.isFinite(plan.fee) ? plan.fee : null;
-  const fullPrice =
+  const baseFullPrice =
     plan.feeFull !== null && plan.feeFull !== undefined && Number.isFinite(plan.feeFull)
       ? plan.feeFull
       : currentFee;
 
-  const activeCurrentPrice =
-    isPromoExpired && fullPrice !== null ? fullPrice : (currentFee ?? fullPrice);
-  const effectivePrice = priceBasis === 'full' ? fullPrice : activeCurrentPrice;
+  const activeCurrentBase =
+    isPromoExpired && baseFullPrice !== null ? baseFullPrice : (currentFee ?? baseFullPrice);
+  const selectedBase = priceBasis === 'full' ? baseFullPrice : activeCurrentBase;
+  const effectivePrice = selectedBase !== null ? selectedBase + activationFee : null;
+  const fullPrice = baseFullPrice !== null ? baseFullPrice + activationFee : null;
 
   const hasNumericDiscount =
     !isPromoExpired &&
     currentFee !== null &&
-    fullPrice !== null &&
-    fullPrice > currentFee + 0.01;
+    baseFullPrice !== null &&
+    baseFullPrice > currentFee + 0.01;
   const hasPromo =
     !isPromoExpired &&
     (hasNumericDiscount || Boolean(plan.coupon?.trim()) || Boolean(plan.discountLabel?.trim()));
 
-  const savingsAmount = hasNumericDiscount ? (fullPrice as number) - (currentFee as number) : null;
+  const savingsAmount = hasNumericDiscount
+    ? (baseFullPrice as number) - (currentFee as number)
+    : null;
   const savingsPct =
-    hasNumericDiscount && (fullPrice as number) > 0
-      ? (((fullPrice as number) - (currentFee as number)) / (fullPrice as number)) * 100
+    hasNumericDiscount && fullPrice !== null && fullPrice > 0
+      ? ((savingsAmount as number) / fullPrice) * 100
       : null;
 
   const effectiveLeverage =
@@ -148,6 +161,7 @@ function buildCrossFirmItem(
     metrics,
     effectivePrice,
     fullPrice,
+    activationFee,
     hasPromo,
     savingsAmount,
     savingsPct,
@@ -249,6 +263,15 @@ export function computeCrossFirmComparison(
     }
     if (filters.maxPrice !== null) {
       if (item.effectivePrice === null || item.effectivePrice > filters.maxPrice) return false;
+    }
+
+    if (filters.minLeverage !== null) {
+      if (
+        item.effectiveLeverage === null ||
+        item.effectiveLeverage < filters.minLeverage - 0.001
+      ) {
+        return false;
+      }
     }
 
     if (filters.onlyPromo && !item.hasPromo) return false;

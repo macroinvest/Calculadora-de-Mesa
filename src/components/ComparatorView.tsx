@@ -238,7 +238,7 @@ export function ComparatorView({
         case 'dailyTarget':
           return a.exactDailyTarget - b.exactDailyTarget;
         case 'fee':
-          return (a.plan.fee ?? Infinity) - (b.plan.fee ?? Infinity);
+          return (a.totalFee ?? a.plan.fee ?? Infinity) - (b.totalFee ?? b.plan.fee ?? Infinity);
         case 'payout':
           return b.plan.payoutPct - a.plan.payoutPct;
         case 'score':
@@ -263,7 +263,7 @@ export function ComparatorView({
   const bestFolego = Math.max(...compared.map((c) => c.setup.folegoDays));
   const bestPayout = Math.max(...compared.map((c) => c.plan.payoutPct));
   const bestRecover = Math.min(...compared.map((c) => c.daysToRecoverFee ?? Infinity));
-  const bestFee = Math.min(...compared.map((c) => c.plan.fee ?? Infinity));
+  const bestFee = Math.min(...compared.map((c) => c.totalFee ?? c.plan.fee ?? Infinity));
 
   const goToPlans = (mode: 'curated' | 'range' | 'all') => {
     setRangeFilterMode(mode);
@@ -849,9 +849,11 @@ export function ComparatorView({
                 <div className="flex flex-wrap items-center gap-6 shrink-0">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 text-left">
                     <div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">Taxa atual</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {recommendation.activationFee > 0 ? 'Total c/ ativação' : 'Taxa atual'}
+                      </div>
                       <div className="text-lg font-semibold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                        {formatBRL(recommendation.plan.fee)}
+                        {formatBRL(recommendation.totalFee ?? recommendation.plan.fee)}
                       </div>
                     </div>
                     <div>
@@ -965,16 +967,22 @@ export function ComparatorView({
                       <tr>
                         <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">Taxa do teste</td>
                         {compared.map((c) => {
-                          const win = c.plan.fee !== null && c.plan.fee === bestFee;
+                          const total = c.totalFee ?? c.plan.fee;
+                          const win = total !== null && total === bestFee;
                           return (
                             <td
                               key={c.plan.id}
                               className={`py-2.5 px-4 font-mono tabular-nums ${win ? 'font-semibold text-teal-700 dark:text-teal-400' : 'text-slate-900 dark:text-slate-100'}`}
                             >
-                              {formatBRL(c.plan.fee)}
+                              {formatBRL(total)}
                               {c.plan.coupon && (
                                 <span className="ml-2 text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
                                   ({c.plan.coupon})
+                                </span>
+                              )}
+                              {c.activationFee > 0 && (
+                                <span className="block text-[11px] font-sans font-normal text-amber-700 dark:text-amber-400">
+                                  incl. ativação {formatBRL(c.activationFee, false)}
                                 </span>
                               )}
                             </td>
@@ -1240,7 +1248,7 @@ export function ComparatorView({
             {rangeFilterMode === 'curated' && curated.ideal && metricsList.length > curated.combined.length && (
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 text-xs text-teal-950 dark:text-teal-200">
                 <span>
-                  <strong>Seleção focada:</strong> seu plano ideal ({formatBRL(curated.ideal.plan.fee)}) + os{' '}
+                  <strong>Seleção focada:</strong> seu plano ideal ({formatBRL(curated.ideal.totalFee ?? curated.ideal.plan.fee)}) + os{' '}
                   {curated.closestByFee.length} planos com valor de investimento mais próximo para comparar direto.
                 </span>
                 <button
@@ -1392,11 +1400,16 @@ export function ComparatorView({
                             </td>
                             <td className="py-3 px-2 text-right font-mono tabular-nums whitespace-nowrap">
                               <div className="font-medium text-slate-900 dark:text-slate-100">
-                                {formatBRL(m.plan.fee)}
+                                {formatBRL(m.totalFee ?? m.plan.fee)}
                               </div>
+                              {m.activationFee > 0 && (
+                                <div className="text-[11px] font-sans text-amber-700 dark:text-amber-400">
+                                  incl. ativ. {formatBRL(m.activationFee, false)}
+                                </div>
+                              )}
                               {m.plan.feeFull && m.plan.fee !== null && m.plan.feeFull > m.plan.fee && (
                                 <div className="text-xs text-slate-400 line-through">
-                                  {formatBRL(m.plan.feeFull)}
+                                  {formatBRL(m.plan.feeFull + m.activationFee)}
                                 </div>
                               )}
                             </td>

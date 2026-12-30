@@ -27,7 +27,12 @@ import {
   isValidRole,
   validateAccessGrantInput,
 } from '../lib/access';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  db,
+  handleFirestoreError,
+  isFirestoreOfflineError,
+  OperationType,
+} from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 
 interface UsersAdminViewProps {
@@ -101,10 +106,14 @@ export function UsersAdminView({
       setUsers(loadedUsers);
       setGrants(loadedGrants);
     } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.LIST, 'users,accessGrants');
-      } catch {
-        setLoadError('Não foi possível carregar usuários e permissões. Tente atualizar novamente.');
+      if (isFirestoreOfflineError(err)) {
+        setLoadError('Sem conexão com o banco de dados no momento. Tente atualizar em instantes.');
+      } else {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'users,accessGrants');
+        } catch {
+          setLoadError('Não foi possível carregar usuários e permissões. Tente atualizar novamente.');
+        }
       }
     } finally {
       setLoading(false);
@@ -125,8 +134,12 @@ export function UsersAdminView({
           ? 'Catálogo configurado para exibir apenas a mesa LVL.'
           : 'Todas as mesas do catálogo liberadas para Administrador e Perfil específico.',
       );
-    } catch {
-      onNotify('Não foi possível atualizar a configuração de mesas agora.');
+    } catch (err) {
+      onNotify(
+        isFirestoreOfflineError(err)
+          ? 'Sem conexão com o banco de dados no momento. Tente novamente em instantes.'
+          : 'Não foi possível atualizar a configuração de mesas agora.',
+      );
     } finally {
       setSavingConfig(false);
     }
@@ -185,10 +198,14 @@ export function UsersAdminView({
       onNotify(`Acesso "${getRoleLabel(grantRole)}" salvo para ${check.normalizedEmail}.`);
       await loadDirectory();
     } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.WRITE, grantPath);
-      } catch {
-        setGrantError('Não foi possível salvar a permissão. Verifique sua conexão e tente novamente.');
+      if (isFirestoreOfflineError(err)) {
+        setGrantError('Sem conexão com o banco de dados no momento. Tente novamente em instantes.');
+      } else {
+        try {
+          handleFirestoreError(err, OperationType.WRITE, grantPath);
+        } catch {
+          setGrantError('Não foi possível salvar a permissão. Verifique sua conexão e tente novamente.');
+        }
       }
     } finally {
       setSavingGrant(false);
@@ -203,10 +220,14 @@ export function UsersAdminView({
       setGrants((prev) => prev.filter((g) => g.grantId !== grant.grantId));
       onNotify(`Pré-autorização de ${grant.email} removida.`);
     } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.DELETE, grantPath);
-      } catch {
-        onNotify('Não foi possível remover a pré-autorização agora.');
+      if (isFirestoreOfflineError(err)) {
+        onNotify('Sem conexão com o banco de dados no momento. Tente novamente em instantes.');
+      } else {
+        try {
+          handleFirestoreError(err, OperationType.DELETE, grantPath);
+        } catch {
+          onNotify('Não foi possível remover a pré-autorização agora.');
+        }
       }
     } finally {
       setDeletingGrantId(null);
@@ -252,10 +273,14 @@ export function UsersAdminView({
       }
       onNotify(`Perfil de ${target.email} atualizado para ${getRoleLabel(nextRole)}.`);
     } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.UPDATE, userPath);
-      } catch {
-        onNotify('Não foi possível atualizar o perfil deste usuário.');
+      if (isFirestoreOfflineError(err)) {
+        onNotify('Sem conexão com o banco de dados no momento. Tente novamente em instantes.');
+      } else {
+        try {
+          handleFirestoreError(err, OperationType.UPDATE, userPath);
+        } catch {
+          onNotify('Não foi possível atualizar o perfil deste usuário.');
+        }
       }
     } finally {
       setUpdatingUid(null);

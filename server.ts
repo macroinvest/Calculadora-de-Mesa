@@ -29,7 +29,7 @@ const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
 function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
   return new GoogleGenAI({
     apiKey,
@@ -424,13 +424,17 @@ async function startServer() {
       : path.join(__dirname, 'public', 'planos.json'),
     fallbackCatalogPath: path.join(__dirname, 'public', 'planos.json'),
     cacheDir: path.join(__dirname, '.cache'),
-    aiConfigured: Boolean(getGeminiClient()),
+    isAiConfigured: () => Boolean(getGeminiClient()),
   });
 
   const dailyFirmExecutor = async (firm: { firm: string; plansUrl: string; rulesUrl: string }) => {
     const ai = getGeminiClient();
     if (!ai) {
-      return { ok: false, drafts: [], message: 'Chave de IA não configurada no servidor.' };
+      return {
+        ok: false,
+        drafts: [],
+        message: 'Leitura automática indisponível neste ambiente no momento.',
+      };
     }
     const result = await runFirmCrawl({
       ai,
@@ -469,9 +473,13 @@ async function startServer() {
     if (!ai) {
       res.status(503).json({
         error:
-          'A varredura automática diária requer GEMINI_API_KEY configurada no servidor. O catálogo central mais recente continua ativo.',
+          'A atualização automática dos sites não está disponível neste ambiente no momento. O catálogo central mais recente continua ativo.',
         dailySync: dailyCatalog.getStatus(),
       });
+      return;
+    }
+    if (dailyCatalog.isRunning()) {
+      res.json(dailyCatalog.getCatalogResponse());
       return;
     }
     try {
@@ -612,7 +620,7 @@ async function startServer() {
     if (!ai) {
       res.status(503).json({
         error:
-          'A extração automática não está disponível porque a chave de IA do servidor não foi configurada. Use a aba "Colar JSON".',
+          'A extração automática não está disponível neste ambiente no momento. Use a aba "Colar JSON".',
       });
       return;
     }
@@ -718,7 +726,7 @@ async function startServer() {
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
-        error: 'O robô automático não está disponível porque a chave de IA do servidor não foi configurada.',
+        error: 'O robô automático não está disponível neste ambiente no momento.',
       });
       return;
     }

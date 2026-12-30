@@ -143,10 +143,42 @@ describe('Motor backend de comparação entre mesas (server/crossFirmCompare.ts)
       maxTarget: 2000,
       minPrice: 900,
       maxPrice: 300,
+      minLeverage: 10,
     });
     assert.equal(clean.minTarget, 2000);
     assert.equal(clean.maxTarget, 10000);
     assert.equal(clean.minPrice, 300);
     assert.equal(clean.maxPrice, 900);
+    assert.equal(clean.minLeverage, 10);
+  });
+
+  it('filtra por alavancagem mínima (DD ÷ Preço >= X)', () => {
+    const res = computeCrossFirmComparison(
+      PUBLIC_CATALOG.plans,
+      {},
+      { minLeverage: 10 },
+      '2026-12-29',
+    );
+    assert.ok(res.matchedPlans.length > 0);
+    assert.ok(res.matchedPlans.length < PUBLIC_CATALOG.plans.length);
+    for (const item of res.matchedPlans) {
+      assert.ok(item.effectiveLeverage !== null && item.effectiveLeverage >= 9.999);
+    }
+  });
+
+  it('soma taxa de ativação no preço total e recalcula a alavancagem (ex.: MIDE Active)', () => {
+    const res = computeCrossFirmComparison(
+      PUBLIC_CATALOG.plans,
+      {},
+      { search: 'Active 12' },
+      '2026-12-29',
+    );
+    const active12 = res.matchedPlans.find((i) => i.metrics.plan.id === 'mide-active-12');
+    assert.ok(active12, 'Deve encontrar mide-active-12');
+    assert.equal(active12.activationFee, 1399);
+    assert.ok(Math.abs((active12.effectivePrice ?? 0) - 1578.7) < 0.01);
+    assert.ok(Math.abs((active12.fullPrice ?? 0) - 1998) < 0.01);
+    assert.ok(Math.abs((active12.effectiveLeverage ?? 0) - 12000 / 1578.7) < 0.05);
+    assert.ok(Math.abs((active12.metrics.totalFee ?? 0) - 1578.7) < 0.01);
   });
 });

@@ -96,6 +96,7 @@ export const DEFAULT_CROSS_FIRM_FILTERS: CrossFirmCompareFilters = {
   maxTarget: null,
   minPrice: null,
   maxPrice: null,
+  minLeverage: null,
   priceBasis: 'current',
   onlyPromo: false,
   firms: [],

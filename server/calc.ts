@@ -110,7 +110,7 @@ export function classifyPlanFormat(plan: PropPlan): { format: PlanFormat; label:
     .toLowerCase();
 
   if (/\b(direto|remunerad|pular|imediato|instant|europass|veloz|fasttrack)/.test(hay)) {
-    return { format: 'direto_remunerado', label: 'Simulador Remunerado / Direto' };
+    return { format: 'direto_remunerado', label: 'Simulador Remunerado' };
   }
   if (/\b(sem\s*prazo|ilimitad)/.test(hay)) {
     return { format: 'sem_prazo', label: 'Sem Prazo' };
@@ -786,12 +786,17 @@ export function evaluatePlan(
   const targetToDdRatio = plan.drawdown > 0 ? plan.target / plan.drawdown : 0;
 
   const hasFee = plan.fee !== null && plan.fee !== undefined && Number.isFinite(plan.fee);
-  const effectiveFee = hasFee ? Math.max(0, (plan.fee as number) - (plan.cashback ?? 0)) : null;
+  const activationFee =
+    typeof plan.activationFee === 'number' && Number.isFinite(plan.activationFee) && plan.activationFee > 0
+      ? plan.activationFee
+      : 0;
+  const totalFee = hasFee ? (plan.fee as number) + activationFee : null;
+  const effectiveFee = totalFee !== null ? Math.max(0, totalFee - (plan.cashback ?? 0)) : null;
   const costPer1kDd =
-    hasFee && plan.drawdown > 0 ? (plan.fee as number) / (plan.drawdown / 1000) : null;
+    totalFee !== null && plan.drawdown > 0 ? totalFee / (plan.drawdown / 1000) : null;
   const leverageMultiple =
-    hasFee && (plan.fee as number) > 0 && plan.drawdown > 0
-      ? plan.drawdown / (plan.fee as number)
+    totalFee !== null && totalFee > 0 && plan.drawdown > 0
+      ? plan.drawdown / totalFee
       : null;
   const { format: planFormat, label: planFormatLabel } = classifyPlanFormat(plan);
 
@@ -801,7 +806,7 @@ export function evaluatePlan(
 
   const discountPct =
     hasFee && plan.feeFull && plan.feeFull > (plan.fee as number)
-      ? ((plan.feeFull - (plan.fee as number)) / plan.feeFull) * 100
+      ? ((plan.feeFull - (plan.fee as number)) / (plan.feeFull + activationFee)) * 100
       : null;
 
   const reviewAgeDays = daysBetweenIso(plan.reviewedAt, referenceDateIso);
@@ -948,6 +953,8 @@ export function evaluatePlan(
     netTargetAfterCosts,
     grossTargetNeeded,
     targetToDdRatio,
+    activationFee,
+    totalFee,
     costPer1kDd,
     leverageMultiple,
     planFormat,
@@ -1018,7 +1025,7 @@ export function computeRecommendedLeverageRange(
       'Como você ainda está validando o operacional, evite pressão de prazo e contas diretas caras. Priorize mesas Sem Prazo para operar leve.';
   } else if (profile.traderStage === 'profissional') {
     recommendedFormat = 'direto_remunerado';
-    recommendedFormatLabel = 'Simulador Remunerado / Direto';
+    recommendedFormatLabel = 'Simulador Remunerado';
     formatExplanation =
       'Como você já é consistente e lucrativo, planos de Simulador Remunerado permitem receber sem perder semanas em prazo de aprovação.';
   }
@@ -1204,7 +1211,9 @@ export function selectIdealAndClosestByFee(
   const inRange = all.filter(
     (m) => m.plan.drawdown >= range.minDrawdown && m.plan.drawdown <= range.maxDrawdown,
   );
-  const inRangePriced = inRange.filter((m) => m.plan.fee !== null && m.plan.fee !== undefined);
+  const getTotalFee = (m: PlanMetrics): number | null =>
+    m.totalFee !== null && m.totalFee !== undefined ? m.totalFee : m.plan.fee ?? null;
+  const inRangePriced = inRange.filter((m) => getTotalFee(m) !== null);
   const idealPool = inRangePriced.length > 0 ? inRangePriced : inRange.length > 0 ? inRange : all;
   const ideal = pickBestRecommendation(idealPool);
   if (!ideal) {
@@ -1213,22 +1222,22 @@ export function selectIdealAndClosestByFee(
 
   const idealIsInRange =
     ideal.plan.drawdown >= range.minDrawdown && ideal.plan.drawdown <= range.maxDrawdown;
-  const anchorFee = ideal.plan.fee;
+  const anchorFee = getTotalFee(ideal);
   const candidates = all.filter(
-    (m) => m.plan.id !== ideal.plan.id && m.plan.fee !== null && m.plan.fee !== undefined,
+    (m) => m.plan.id !== ideal.plan.id && getTotalFee(m) !== null,
   );
 
   let picked: ClosestFeeEntry[];
-  if (anchorFee !== null && anchorFee !== undefined && candidates.length > 0) {
+  if (anchorFee !== null && candidates.length > 0) {
     picked = [...candidates]
       .sort((a, b) => {
-        const diffA = Math.abs((a.plan.fee as number) - anchorFee);
-        const diffB = Math.abs((b.plan.fee as number) - anchorFee);
+        const diffA = Math.abs((getTotalFee(a) as number) - anchorFee);
+        const diffB = Math.abs((getTotalFee(b) as number) - anchorFee);
         if (Math.abs(diffA - diffB) > 0.01) return diffA - diffB;
         return b.mesaLabScore - a.mesaLabScore;
       })
       .slice(0, closestCount)
-      .map((metrics) => ({ metrics, feeDiff: (metrics.plan.fee as number) - anchorFee }));
+      .map((metrics) => ({ metrics, feeDiff: (getTotalFee(metrics) as number) - anchorFee }));
   } else {
     picked = all
       .filter((m) => m.plan.id !== ideal.plan.id)

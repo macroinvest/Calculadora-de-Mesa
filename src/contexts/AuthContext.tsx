@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -36,6 +37,7 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  isFirestoreOfflineError,
   OperationType,
 } from '../lib/firebase';
 
@@ -82,37 +84,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const syncSeqRef = useRef(0);
+
   const syncSignedInUser = useCallback(async (fbUser: User) => {
+    const syncSeq = ++syncSeqRef.current;
+    const isStale = () => syncSeq !== syncSeqRef.current;
     const email = normalizeEmail(fbUser.email || '');
     const displayName = sanitizeDisplayName(fbUser.displayName, email);
 
-    // 1. Check if the admin pre-authorized a role for this verified email
+    const grantId = emailToGrantId(email);
+    const shouldLookupGrant = fbUser.emailVerified && Boolean(email) && isValidId(grantId) && grantId.length >= 3;
+    const grantPath = `accessGrants/${grantId}`;
+    const userPath = `users/${fbUser.uid}`;
+    const userRef = doc(db, 'users', fbUser.uid);
+    const configPath = 'appConfig/global';
+
+    // Run independent reads in parallel so offline fallbacks fail once instead of sequentially
+    const [grantRes, userRes, configRes] = await Promise.allSettled([
+      shouldLookupGrant ? getDoc(doc(db, 'accessGrants', grantId)) : Promise.resolve(null),
+      getDoc(userRef),
+      getDoc(doc(db, 'appConfig', 'global')),
+    ]);
+
+    if (isStale()) return;
+
+    let sawOffline = false;
+    const reportReadError = (err: unknown, path: string) => {
+      if (isFirestoreOfflineError(err)) {
+        sawOffline = true;
+        return;
+      }
+      try {
+        handleFirestoreError(err, OperationType.GET, path);
+      } catch {
+        // Non-fatal fallback for initial profile sync
+      }
+    };
+
+    // 1. Pre-authorized role from accessGrants/{grantId}
     let grantRole: UserRole | null = null;
-    if (fbUser.emailVerified && email) {
-      const grantId = emailToGrantId(email);
-      if (isValidId(grantId) && grantId.length >= 3) {
-        const grantPath = `accessGrants/${grantId}`;
-        try {
-          const grantSnap = await getDoc(doc(db, 'accessGrants', grantId));
-          if (grantSnap.exists()) {
-            const data = grantSnap.data();
-            if (isValidRole(data.role)) {
-              grantRole = data.role;
-            }
-          }
-        } catch (err) {
-          try {
-            handleFirestoreError(err, OperationType.GET, grantPath);
-          } catch {
-            // Non-fatal: continue with default role if grant lookup fails
-          }
+    if (grantRes.status === 'fulfilled') {
+      const grantSnap = grantRes.value;
+      if (grantSnap && grantSnap.exists()) {
+        const data = grantSnap.data();
+        if (isValidRole(data.role)) {
+          grantRole = data.role;
         }
       }
+    } else {
+      reportReadError(grantRes.reason, grantPath);
     }
 
     // 2. Load or create /users/{uid}
-    const userPath = `users/${fbUser.uid}`;
-    const userRef = doc(db, 'users', fbUser.uid);
     let resolvedProfile: UserAccountProfile = {
       uid: fbUser.uid,
       email,
@@ -120,9 +143,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: resolveInitialRole(email, grantRole),
     };
 
-    try {
-      const userSnap = await getDoc(userRef);
-
+    if (userRes.status === 'fulfilled') {
+      const userSnap = userRes.value;
       if (!userSnap.exists()) {
         if (fbUser.emailVerified && email) {
           const initialRole = resolveInitialRole(email, grantRole);
@@ -143,7 +165,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               role: initialRole,
             };
           } catch (writeErr) {
-            handleFirestoreError(writeErr, OperationType.CREATE, userPath);
+            if (isFirestoreOfflineError(writeErr)) {
+              sawOffline = true;
+            } else {
+              try {
+                handleFirestoreError(writeErr, OperationType.CREATE, userPath);
+              } catch {
+                // Keep resolved fallback profile
+              }
+            }
           }
         }
       } else {
@@ -175,7 +205,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           try {
             await updateDoc(userRef, patch);
           } catch (updateErr) {
-            handleFirestoreError(updateErr, OperationType.UPDATE, userPath);
+            if (isFirestoreOfflineError(updateErr)) {
+              sawOffline = true;
+            } else {
+              try {
+                handleFirestoreError(updateErr, OperationType.UPDATE, userPath);
+              } catch {
+                // Keep resolved profile
+              }
+            }
           }
         }
 
@@ -186,34 +224,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           role: targetRole,
         };
       }
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.GET, userPath);
-      } catch {
-        // Fallback safely to least-privilege profile if Firestore is unreachable
-        resolvedProfile = {
-          uid: fbUser.uid,
-          email,
-          displayName,
-          role: isBootstrappedAdminEmail(email) ? 'admin' : 'geral',
-        };
-      }
+    } else {
+      reportReadError(userRes.reason, userPath);
+      resolvedProfile = {
+        uid: fbUser.uid,
+        email,
+        displayName,
+        role: isBootstrappedAdminEmail(email) ? 'admin' : 'geral',
+      };
     }
 
-    // 3. Load /appConfig/global (default onlyLvlActive = true)
-    try {
-      const configSnap = await getDoc(doc(db, 'appConfig', 'global'));
+    if (isStale()) return;
+
+    // 3. /appConfig/global (default onlyLvlActive = true)
+    if (configRes.status === 'fulfilled') {
+      const configSnap = configRes.value;
       if (configSnap.exists() && typeof configSnap.data().onlyLvlActive === 'boolean') {
         setOnlyLvlActive(configSnap.data().onlyLvlActive);
       } else {
         setOnlyLvlActive(DEFAULT_ONLY_LVL_ACTIVE);
       }
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.GET, 'appConfig/global');
-      } catch {
-        setOnlyLvlActive(DEFAULT_ONLY_LVL_ACTIVE);
-      }
+    } else {
+      reportReadError(configRes.reason, configPath);
+      setOnlyLvlActive(DEFAULT_ONLY_LVL_ACTIVE);
+    }
+
+    if (sawOffline) {
+      console.warn(
+        'Cloud Firestore temporariamente inacessível. Perfil carregado com fallback local até reconectar.',
+      );
     }
 
     setUserProfile(resolvedProfile);
@@ -226,6 +265,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setFirebaseUser(fbUser);
 
       if (!fbUser) {
+        syncSeqRef.current += 1;
         setUserProfile(null);
         setOnlyLvlActive(DEFAULT_ONLY_LVL_ACTIVE);
         setAuthReady(true);
@@ -246,6 +286,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, [syncSignedInUser]);
+
+  useEffect(() => {
+    if (!firebaseUser) return;
+    const handleOnline = () => {
+      void syncSignedInUser(firebaseUser);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [firebaseUser, syncSignedInUser]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -304,6 +353,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setOnlyLvlActive(nextValue);
       } catch (err) {
+        if (isFirestoreOfflineError(err)) {
+          throw err;
+        }
         handleFirestoreError(err, OperationType.WRITE, configPath);
       }
     },
