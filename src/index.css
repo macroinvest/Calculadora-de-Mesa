@@ -31,6 +31,24 @@
 }
 
 /* Custom subtle scrollbars for dense financial matrices */
+html,
+body {
+  overflow-x: clip;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.table-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+
 .table-scroll::-webkit-scrollbar {
   height: 8px;
   width: 8px;

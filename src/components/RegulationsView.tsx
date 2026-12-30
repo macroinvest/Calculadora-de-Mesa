@@ -1062,8 +1062,12 @@ export function RegulationsView({
               Nenhum plano encontrado nessa faixa de compra e meta. Ajuste os filtros acima ou clique em &ldquo;Limpar filtros&rdquo;.
             </div>
           ) : (
-            <div className="overflow-x-auto table-scroll">
-              <table className="w-full text-sm border-collapse min-w-[1060px]">
+            <>
+              <div className="lg:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                Deslize lateralmente para comparar os planos →
+              </div>
+              <div className="overflow-x-auto table-scroll">
+                <table className="w-full text-sm border-collapse min-w-[1060px]">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50">
                     <th className="py-3 px-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 w-44 align-top">
@@ -1153,8 +1157,9 @@ export function RegulationsView({
                     </tr>
                   )}
                 </tbody>
-              </table>
-            </div>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -1279,8 +1284,96 @@ export function RegulationsView({
                   <strong>Resumo da transição de fases:</strong> {profile.phaseSummaryHeadline}
                 </div>
 
-                {/* 3-phase breakdown table */}
-                <div className="overflow-x-auto table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
+                {/* 3-phase breakdown — mobile stacked cards */}
+                <div className="md:hidden space-y-2.5">
+                  {profile.phases.map((ph) => {
+                    const vBadge = getVerificationBadge(ph.verification);
+                    const dBadge = getDailyLossConsequenceBadge(ph.dailyLossConsequence);
+                    return (
+                      <div
+                        key={ph.stage}
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 space-y-2.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-slate-100">
+                              {ph.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {ph.environment}
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium whitespace-nowrap ${vBadge.className}`}
+                          >
+                            {vBadge.label}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className={`font-semibold text-[11px] ${dBadge.className}`}>
+                            Perda diária: {dBadge.label}
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-300 leading-snug">
+                            {ph.dailyLoss}
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                              Perda total / corte
+                            </span>
+                            <span className="text-slate-700 dark:text-slate-300 leading-snug">
+                              {ph.maxLoss}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                              Consistência
+                            </span>
+                            <span className="text-slate-700 dark:text-slate-300 leading-snug">
+                              {ph.consistency}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                              Contratos
+                            </span>
+                            <span className="text-slate-700 dark:text-slate-300 leading-snug">
+                              {ph.contracts}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                              Ciclo / dias mín.
+                            </span>
+                            <span className="text-slate-700 dark:text-slate-300 leading-snug">
+                              {ph.minDaysAndCycle}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                              Repasse / saque
+                            </span>
+                            <span className="text-slate-700 dark:text-slate-300 leading-snug">
+                              {ph.payoutAndWithdraw}
+                            </span>
+                          </div>
+                        </div>
+
+                        {ph.sourceNote && (
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug pt-1 border-t border-slate-100 dark:border-slate-800">
+                            {ph.sourceNote}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 3-phase breakdown table — desktop */}
+                <div className="hidden md:block overflow-x-auto table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
                   <table className="w-full text-xs border-collapse min-w-[920px]">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-left text-slate-600 dark:text-slate-300">
@@ -1471,8 +1564,168 @@ export function RegulationsView({
               Nenhum regulamento corresponde aos filtros selecionados.
             </div>
           ) : (
-            <div className="overflow-x-auto table-scroll">
-              <table className="w-full text-sm border-collapse min-w-[1120px]">
+            <>
+              {/* Mobile card list */}
+              <div className="lg:hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+                {filteredPlans.map((p) => {
+                  const siteUrl = safeExternalUrl(p.sourceUrl);
+                  const rulesUrl = safeExternalUrl(p.rulesUrl);
+                  const isTrailing = p.ddType === 'Trailing Intradiário';
+                  const isChecked = compareIds.includes(p.id);
+                  const payout = parsePayoutSummary(p);
+                  const traps = getPlanTraps(p);
+                  const canOpenRisk = onOpenRisk && (!onlyLvlActive || isLvlPlan(p));
+                  const { effectivePrice, activationFee } = getRegulationPlanPrice(
+                    p,
+                    range.priceBasis,
+                    todayIso,
+                  );
+
+                  return (
+                    <div key={p.id} className="p-3.5 space-y-2.5 text-xs">
+                      <div className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleComparePlan(p.id)}
+                          aria-label={`Comparar regulamento de ${p.firm} ${p.name}`}
+                          className="mt-1 rounded border-slate-300 dark:border-slate-700 text-teal-700 focus:ring-teal-600 cursor-pointer shrink-0"
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="font-semibold text-sm text-slate-900 dark:text-slate-100 leading-snug">
+                            {p.firm} — {p.name}
+                          </div>
+                          <div className="text-[11px] font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            Compra {formatBRL(effectivePrice)}
+                            {activationFee > 0 ? ` (ativ. ${formatBRL(activationFee, false)})` : ''} · Meta {formatBRL(p.target, false)}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {getModalityLabel(classifyPlanModality(p))} · {getPlanContractBreakdown(p)}
+                            {p.closeTime ? ` · Zeragem ${p.closeTime}` : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-100 dark:border-slate-800/80">
+                        <div>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Drawdown</span>
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium ${
+                              isTrailing
+                                ? 'text-red-700 dark:text-red-400'
+                                : p.ddType === 'Estático'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : p.ddType === 'A Confirmar'
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-slate-900 dark:text-slate-100'
+                            }`}
+                          >
+                            {isTrailing && <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                            {p.ddType}
+                          </span>
+                          <div className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                            {formatBRL(p.drawdown, false)}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Stop diário</span>
+                          <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                            {p.dailyStop ? formatBRL(p.dailyStop, false) : 'S/ fixo F1'}
+                          </div>
+                          {getFirmRuleProfile(p.firm)?.dailyLossVariesByPhase && (
+                            <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                              varia p/ fase
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Prazo / Mín.</span>
+                          <div className="text-slate-800 dark:text-slate-200">
+                            {p.maxDays ? `Até ${p.maxDays}d` : 'Sem prazo'} · Mín. {p.minDays ? `${p.minDays}d` : 'N/I'}
+                          </div>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Repasse</span>
+                          <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                            {payout.headline}
+                          </div>
+                        </div>
+                        <div className="col-span-2 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Consistência</span>
+                          <div className="text-slate-700 dark:text-slate-300 leading-snug">
+                            {p.consistencyRule || 'Confirmar'}
+                          </div>
+                        </div>
+                      </div>
+
+                      {traps.length > 0 && (
+                        <ul className="space-y-0.5 text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
+                          {traps.slice(0, 3).map((flag, i) => (
+                            <li key={i} className="flex items-start gap-1">
+                              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
+                              <span>{flag}</span>
+                            </li>
+                          ))}
+                          {traps.length > 3 && (
+                            <li className="text-slate-500 dark:text-slate-400">
+                              +{traps.length - 3} alerta(s) — marque para comparar acima
+                            </li>
+                          )}
+                        </ul>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-1 text-[11px]">
+                        <span className="text-slate-500 dark:text-slate-400">
+                          Rev. {formatDateBR(p.reviewedAt)}
+                        </span>
+                        {siteUrl && (
+                          <a
+                            href={siteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-teal-700 dark:text-teal-400 hover:underline whitespace-nowrap"
+                          >
+                            Site <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        )}
+                        {rulesUrl && (
+                          <a
+                            href={rulesUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-400 hover:underline whitespace-nowrap"
+                          >
+                            Regulamento <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        )}
+                        {canOpenRisk && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenRisk(p.id)}
+                            className="inline-flex items-center gap-0.5 text-teal-700 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap"
+                          >
+                            Gestão <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onEditPlan(p)}
+                            className="inline-flex items-center gap-1 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer whitespace-nowrap"
+                          >
+                            <Pencil className="w-3 h-3" aria-hidden="true" />
+                            Editar
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden lg:block overflow-x-auto table-scroll">
+                <table className="w-full text-sm border-collapse min-w-[1120px]">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-3 text-center w-10">
@@ -1668,8 +1921,9 @@ export function RegulationsView({
                     );
                   })}
                 </tbody>
-              </table>
-            </div>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </section>

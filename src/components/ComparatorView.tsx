@@ -909,6 +909,9 @@ export function ComparatorView({
               </div>
             ) : (
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="md:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                  Deslize lateralmente para comparar os planos →
+                </div>
                 <div className="overflow-x-auto table-scroll">
                   <table className="w-full text-sm border-collapse min-w-[680px]">
                     <thead>
@@ -1298,8 +1301,12 @@ export function ComparatorView({
                   </button>
                 </div>
               ) : (
-                <div className="overflow-x-auto table-scroll">
-                  <table className="w-full text-sm border-collapse min-w-[1040px]">
+                <>
+                  <div className="lg:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                    Deslize lateralmente para ver todas as colunas →
+                  </div>
+                  <div className="overflow-x-auto table-scroll">
+                    <table className="w-full text-sm border-collapse min-w-[1040px]">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
                         <th className="py-3 px-2 text-center w-11">Comp.</th>
@@ -1492,8 +1499,9 @@ export function ComparatorView({
                         );
                       })}
                     </tbody>
-                  </table>
-                </div>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </section>

@@ -448,11 +448,11 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 md:gap-8">
+        <div className="max-w-[1360px] mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 md:gap-8">
           <button
             type="button"
             onClick={() => setActiveTab(getDefaultTabForRole(role))}
-            className="font-display text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-[15px] sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer truncate"
           >
             Calculadora de Mesa
           </button>
@@ -517,7 +517,7 @@ export default function App() {
         {navItems.length > 1 && (
           <nav
             aria-label="Navegação móvel"
-            className="lg:hidden flex items-center justify-between gap-1 px-3 pb-2 overflow-x-auto"
+            className="lg:hidden flex items-center justify-start gap-1.5 px-3.5 pb-2.5 overflow-x-auto no-scrollbar snap-x"
           >
             {navItems.map((item) => {
               const active = safeActiveTab === item.key;
@@ -526,10 +526,11 @@ export default function App() {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveTab(item.key)}
-                  className={`px-2 py-1.5 text-[11px] font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`snap-start px-3 py-2 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
-                      ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                      : 'text-slate-600 dark:text-slate-400'
+                      ? 'bg-teal-700 text-white dark:bg-teal-600'
+                      : 'bg-slate-100/80 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300'
                   }`}
                 >
                   {item.label}
@@ -556,7 +557,7 @@ export default function App() {
         </div>
       )}
 
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-8">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8">
         {loadingInitial || isWaitingForInitialCalc ? (
           <div className="space-y-4 animate-pulse" aria-busy="true">
             <div className="h-32 rounded-xl bg-slate-200 dark:bg-slate-800" />
@@ -697,7 +698,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-sm shadow-lg"
+          className="fixed bottom-4 left-3.5 right-3.5 sm:left-auto sm:bottom-5 sm:right-5 sm:max-w-sm z-50 px-4 py-3 rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-sm shadow-lg"
         >
           {toast}
         </div>

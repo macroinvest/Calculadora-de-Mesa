@@ -21,7 +21,7 @@ export function ProjectionChart({ points, target, drawdown }: ProjectionChartPro
 
   const width = 760;
   const height = 270;
-  const padL = 68;
+  const padL = 92;
   const padR = 24;
   const padT = 22;
   const padB = 34;
@@ -81,16 +81,16 @@ export function ProjectionChart({ points, target, drawdown }: ProjectionChartPro
           </span>
         </div>
         {activePoint && (
-          <div className="font-mono tabular-nums text-slate-700 dark:text-slate-200">
+          <div className="text-[11px] sm:text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200 leading-snug">
             Dia {activePoint.day}: Base {formatBRL(activePoint.base, false)} · Otim {formatBRL(activePoint.optimistic, false)} · Cons {formatBRL(activePoint.conservative, false)}
           </div>
         )}
       </div>
 
-      <div className="w-full overflow-x-auto">
+      <div className="w-full overflow-x-auto table-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto min-w-[560px] select-none"
+          className="w-full h-auto select-none"
           role="img"
           aria-label="Curva de projeção financeira para os cenários Base, Otimista e Conservador"
           onMouseLeave={() => setHoverIdx(null)}
@@ -112,7 +112,7 @@ export function ProjectionChart({ points, target, drawdown }: ProjectionChartPro
                   x={padL - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono tabular-nums"
+                  className="fill-slate-500 dark:fill-slate-400 text-[15px] sm:text-[10px] font-mono tabular-nums"
                 >
                   {formatBRL(tick, false)}
                 </text>
@@ -187,7 +187,7 @@ export function ProjectionChart({ points, target, drawdown }: ProjectionChartPro
                 x={xPos(p.day)}
                 y={height - 10}
                 textAnchor="middle"
-                className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono tabular-nums"
+                className="fill-slate-500 dark:fill-slate-400 text-[15px] sm:text-[10px] font-mono tabular-nums"
               >
                 D{p.day}
               </text>

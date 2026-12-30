@@ -752,6 +752,9 @@ export function CrossFirmCompareView({
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="md:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                Deslize lateralmente para comparar as mesas →
+              </div>
               <div className="overflow-x-auto table-scroll">
                 <table className="w-full text-sm border-collapse min-w-[720px]">
                   <thead>
@@ -1070,6 +1073,9 @@ export function CrossFirmCompareView({
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="lg:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                Deslize lateralmente para ver todas as colunas →
+              </div>
               <div className="overflow-x-auto table-scroll">
                 <table className="w-full text-sm border-collapse min-w-[920px]">
                   <thead>

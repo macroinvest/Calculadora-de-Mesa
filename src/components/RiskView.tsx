@@ -223,7 +223,7 @@ export function RiskView({
               onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null });
             }}
             aria-label="Selecionar plano para gestão de risco"
-            className="w-full sm:w-auto max-w-full min-w-0 px-3.5 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
+            className="w-full sm:w-auto max-w-full min-w-0 px-3 py-2.5 sm:py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
           >
             {metricsList.map((m) => (
               <option key={m.plan.id} value={m.plan.id}>
@@ -236,7 +236,7 @@ export function RiskView({
           <button
             type="button"
             onClick={() => onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Wand2 className="w-4 h-4" aria-hidden="true" />
             Gestão automática
@@ -247,7 +247,7 @@ export function RiskView({
       {/* 1. Parâmetros (first section right below plan header) */}
       <section
         aria-label="Configuração operacional"
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -256,8 +256,8 @@ export function RiskView({
               Ajuste sua estatística, prazo e início — o limite da mesa ({maxC} contratos) fica separado.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-2.5 py-1 rounded-md font-mono tabular-nums">
-            <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-2.5 py-1 rounded-md font-mono tabular-nums">
+            <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             Meta em {metrics.effectiveDays}d úteis (de {metrics.totalBusinessDays}d B3 · -10%)
           </span>
         </div>
@@ -385,7 +385,7 @@ export function RiskView({
               className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
             />
           </label>
-          <label className="block">
+          <label className="block col-span-2 sm:col-span-1">
             <span className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Ativo</span>
             <select
               value={profile.asset}
@@ -397,7 +397,7 @@ export function RiskView({
               <option value="CUSTOM">Personalizado</option>
             </select>
           </label>
-          <label className="block">
+          <label className="block col-span-2 sm:col-span-1">
             <span className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Custo/ct ida+volta (R$)</span>
             <NumericInput
               min={0}
@@ -502,11 +502,12 @@ export function RiskView({
         </div>
 
         {/* Dynamic Contract (% of limit around ideal) & Centered Ops/day Controls */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 mr-0.5">
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
+            <span className="block sm:inline text-xs font-medium text-slate-600 dark:text-slate-400 sm:mr-0.5">
               Contratos (% do limite):
             </span>
+            <div className="flex flex-wrap items-center gap-1.5">
             {contractOptions.map((opt) => {
               const isSelected = active.contracts === opt.contracts;
               return (
@@ -523,7 +524,7 @@ export function RiskView({
                       ? `Mão ideal sugerida (${opt.contracts} ct · ${formatCompactPct(opt.pctOfMax)} do limite)`
                       : `Simular ${opt.contracts} ct (${formatCompactPct(opt.pctOfMax)} do limite)`
                   }
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
+                  className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
                     isSelected
                       ? 'bg-teal-700 border-teal-700 text-white dark:bg-teal-600 dark:border-teal-600'
                       : opt.isIdeal
@@ -539,7 +540,7 @@ export function RiskView({
                 </button>
               );
             })}
-            <label className="inline-flex items-center gap-1 ml-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="sr-only">Quantidade personalizada de contratos</span>
               <NumericInput
                 min={1}
@@ -553,16 +554,18 @@ export function RiskView({
                   });
                 }}
                 aria-label="Quantidade personalizada de contratos"
-                className="w-16 px-2 py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-16 px-2 py-1.5 sm:py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
               <span>ct</span>
             </label>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 mr-0.5">
+          <div className="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
+            <span className="block sm:inline text-xs font-medium text-slate-600 dark:text-slate-400 sm:mr-0.5">
               Ops/dia:
             </span>
+            <div className="flex flex-wrap items-center gap-1.5">
             {opsOptions.map((opt) => {
               const isSelected = active.opsPerDay === opt.ops;
               return (
@@ -579,7 +582,7 @@ export function RiskView({
                       ? `Frequência ideal sugerida (${opt.ops} op/dia)`
                       : `Simular ${opt.ops} operações por dia`
                   }
-                  className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
+                  className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
                     isSelected
                       ? 'bg-teal-700 border-teal-700 text-white dark:bg-teal-600 dark:border-teal-600'
                       : opt.isIdeal
@@ -592,7 +595,7 @@ export function RiskView({
                 </button>
               );
             })}
-            <label className="inline-flex items-center gap-1 ml-1 text-xs text-slate-500 dark:text-slate-400">
+            <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
               <span className="sr-only">Operações por dia personalizadas</span>
               <NumericInput
                 min={1}
@@ -606,10 +609,11 @@ export function RiskView({
                   });
                 }}
                 aria-label="Operações por dia personalizadas"
-                className="w-14 px-2 py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="w-14 px-2 py-1.5 sm:py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
               <span>op/d</span>
             </label>
+            </div>
           </div>
         </div>
       </section>
@@ -645,126 +649,178 @@ export function RiskView({
         </section>
       )}
 
-      {/* 3. 6 KPI Cards: Simulation Targets (Row 1) + Mundo Ideal & Active Hand (Row 2) */}
-      <section aria-label="Resumo diário, mundo ideal e mão atual" className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-xs text-slate-500 dark:text-slate-400">Meta do dia (na tela)</div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400">
-            {isNegativeExpectancy ? '—' : formatBRL(mgmt.dailyGainGross)}
+      {/* 3. 6 KPI Cards: Horizontal sleek rows on mobile, 2x3 on tablet, 3x2 on desktop */}
+      <section aria-label="Resumo diário, mundo ideal e mão atual" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Meta do dia (na tela)</div>
+            <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? 'Expectativa ≤ 0'
+                : `Líq. ${formatBRL(mgmt.dailyGainNet)} · ${formatNumber(metrics.daysGain, 1)}d gain`}
+            </div>
           </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {isNegativeExpectancy
-              ? 'Expectativa ≤ 0'
-              : `Líq. ${formatBRL(mgmt.dailyGainNet)} · ${formatNumber(metrics.daysGain, 1)}d gain`}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-xs text-slate-500 dark:text-slate-400">Stop do dia (na tela)</div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400">
-            {isNegativeExpectancy ? '—' : formatBRL(mgmt.dailyLossGross)}
-          </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {isNegativeExpectancy
-              ? `DD ${formatBRL(metrics.plan.drawdown, false)}`
-              : `Líq. ${formatBRL(mgmt.dailyLossNet)} · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400 whitespace-nowrap">
+              {isNegativeExpectancy ? '—' : formatBRL(mgmt.dailyGainGross)}
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? 'Expectativa ≤ 0'
+                : `Líq. ${formatBRL(mgmt.dailyGainNet)} · ${formatNumber(metrics.daysGain, 1)}d gain`}
+            </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="text-xs text-slate-500 dark:text-slate-400">Alvo por operação</div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-            {isNegativeExpectancy ? '—' : `+${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)}`}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Stop do dia (na tela)</div>
+            <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? `DD ${formatBRL(metrics.plan.drawdown, false)}`
+                : `Líq. ${formatBRL(mgmt.dailyLossNet)} · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
+            </div>
           </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {isNegativeExpectancy
-              ? 'Ajuste acerto/payoff'
-              : `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} · ${formatBRL(mgmt.noPartial.cashPerOpTargetGross)} / ${formatBRL(mgmt.noPartial.cashPerOpStopGross)}`}
-          </div>
-        </div>
-
-        <div className="bg-teal-50/45 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/80 rounded-xl p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-teal-900 dark:text-teal-200">
-              Contratos ideais
-            </span>
-            {!isNegativeExpectancy && (
-              isCustomContracts ? (
-                <button
-                  type="button"
-                  onClick={() => onUpdateProfile({ preferredContracts: null })}
-                  className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
-                >
-                  Usar {ideal.contracts} ct
-                </button>
-              ) : (
-                <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
-                  Em uso
-                </span>
-              )
-            )}
-          </div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums text-teal-800 dark:text-teal-300">
-            {isNegativeExpectancy ? '—' : `${ideal.contracts} ct`}
-          </div>
-          <div className="mt-0.5 text-xs text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
-            {isNegativeExpectancy
-              ? `Limite ${maxC} ct`
-              : `1 ct/R$ 800–1k meta · ${formatCompactPct(idealContractsPct)} de ${maxC} ct`}
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400 whitespace-nowrap">
+              {isNegativeExpectancy ? '—' : formatBRL(mgmt.dailyLossGross)}
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? `DD ${formatBRL(metrics.plan.drawdown, false)}`
+                : `Líq. ${formatBRL(mgmt.dailyLossNet)} · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
+            </div>
           </div>
         </div>
 
-        <div className="bg-teal-50/45 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/80 rounded-xl p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-teal-900 dark:text-teal-200">
-              Operações ideais / dia
-            </span>
-            {!isNegativeExpectancy && (
-              isCustomOps ? (
-                <button
-                  type="button"
-                  onClick={() => onUpdateProfile({ preferredOpsPerDay: null })}
-                  className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
-                >
-                  Usar {ideal.opsPerDay} op/d
-                </button>
-              ) : (
-                <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
-                  Em uso
-                </span>
-              )
-            )}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs text-slate-500 dark:text-slate-400">Alvo por operação</div>
+            <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? 'Ajuste acerto/payoff'
+                : `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} · ${formatBRL(mgmt.noPartial.cashPerOpTargetGross)} / ${formatBRL(mgmt.noPartial.cashPerOpStopGross)}`}
+            </div>
           </div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums text-teal-800 dark:text-teal-300">
-            {isNegativeExpectancy ? '—' : `${ideal.opsPerDay} op/dia`}
-          </div>
-          <div className="mt-0.5 text-xs text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
-            {isNegativeExpectancy
-              ? 'Ajuste acerto/payoff'
-              : `Stop ideal -${formatPts(ideal.ptsPerOpStop, metrics.effectiveAsset)} · ${ideal.healthLabel}`}
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              {isNegativeExpectancy ? '—' : `+${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)}`}
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? 'Ajuste acerto/payoff'
+                : `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} · ${formatBRL(mgmt.noPartial.cashPerOpTargetGross)} / ${formatBRL(mgmt.noPartial.cashPerOpStopGross)}`}
+            </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Mão atual na simulação
-            </span>
-            <span
-              className={`text-[11px] font-medium whitespace-nowrap ${
-                isCustomContracts || isCustomOps
-                  ? 'text-amber-700 dark:text-amber-400'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              {isCustomContracts || isCustomOps ? 'Personalizada' : 'Mundo ideal'}
-            </span>
+        <div className="bg-teal-50/45 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/80 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center sm:justify-between gap-2">
+              <span className="text-xs font-medium text-teal-900 dark:text-teal-200">
+                Contratos ideais
+              </span>
+              {!isNegativeExpectancy && (
+                isCustomContracts ? (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateProfile({ preferredContracts: null })}
+                    className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
+                  >
+                    Usar {ideal.contracts} ct
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                    Em uso
+                  </span>
+                )
+              )}
+            </div>
+            <div className="mt-0.5 sm:hidden text-[11px] text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? `Limite ${maxC} ct`
+                : `1 ct/R$ 800–1k meta · ${formatCompactPct(idealContractsPct)} de ${maxC} ct`}
+            </div>
           </div>
-          <div className="mt-1 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-            {active.contracts} ct · {mgmt.opsPerDay} op/d
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-teal-800 dark:text-teal-300 whitespace-nowrap">
+              {isNegativeExpectancy ? '—' : `${ideal.contracts} ct`}
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? `Limite ${maxC} ct`
+                : `1 ct/R$ 800–1k meta · ${formatCompactPct(idealContractsPct)} de ${maxC} ct`}
+            </div>
           </div>
-          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-            {`${formatCompactPct(activeContractsPct)} da mesa · Taxas ${formatBRL(mgmt.dailyCostRt)}/dia`}
+        </div>
+
+        <div className="bg-teal-50/45 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/80 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center sm:justify-between gap-2">
+              <span className="text-xs font-medium text-teal-900 dark:text-teal-200">
+                Operações ideais / dia
+              </span>
+              {!isNegativeExpectancy && (
+                isCustomOps ? (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateProfile({ preferredOpsPerDay: null })}
+                    className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
+                  >
+                    Usar {ideal.opsPerDay} op/d
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                    Em uso
+                  </span>
+                )
+              )}
+            </div>
+            <div className="mt-0.5 sm:hidden text-[11px] text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? 'Ajuste acerto/payoff'
+                : `Stop ideal -${formatPts(ideal.ptsPerOpStop, metrics.effectiveAsset)} · ${ideal.healthLabel}`}
+            </div>
+          </div>
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-teal-800 dark:text-teal-300 whitespace-nowrap">
+              {isNegativeExpectancy ? '—' : `${ideal.opsPerDay} op/dia`}
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
+              {isNegativeExpectancy
+                ? 'Ajuste acerto/payoff'
+                : `Stop ideal -${formatPts(ideal.ptsPerOpStop, metrics.effectiveAsset)} · ${ideal.healthLabel}`}
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center sm:justify-between gap-x-2 gap-y-0.5">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                Mão atual<span className="hidden sm:inline"> na simulação</span>
+              </span>
+              <span
+                className={`text-[11px] font-medium whitespace-nowrap ${
+                  isCustomContracts || isCustomOps
+                    ? 'text-amber-700 dark:text-amber-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {isCustomContracts || isCustomOps ? 'Personalizada' : 'Mundo ideal'}
+              </span>
+            </div>
+            <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {`${formatCompactPct(activeContractsPct)} da mesa · Taxas ${formatBRL(mgmt.dailyCostRt)}/dia`}
+            </div>
+          </div>
+          <div className="text-right sm:text-left shrink-0">
+            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              {active.contracts} ct · {mgmt.opsPerDay} op/d
+            </div>
+            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {`${formatCompactPct(activeContractsPct)} da mesa · Taxas ${formatBRL(mgmt.dailyCostRt)}/dia`}
+            </div>
           </div>
         </div>
       </section>
@@ -798,7 +854,126 @@ export function RiskView({
             </div>
           )}
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card Layout (replaces wide 700px table on phones) */}
+          <div className="md:hidden divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Meta por operação
+                </div>
+                <div className="text-right shrink-0 font-mono tabular-nums">
+                  <div className="text-base font-bold text-teal-700 dark:text-teal-400">
+                    {isNegativeExpectancy ? '—' : formatBRL(mgmt.noPartial.cashPerOpTargetGross)}{' '}
+                    {!isNegativeExpectancy && <span className="text-[11px] font-normal">bruto</span>}
+                  </div>
+                  <div className="text-[11px] text-teal-700 dark:text-teal-400 font-semibold">
+                    {isNegativeExpectancy ? '—' : `+${formatPts(mgmt.noPartial.ptsPerOpTarget, metrics.effectiveAsset)}`}
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {isNegativeExpectancy
+                  ? 'Inviável neste setup'
+                  : `${formatBRL(mgmt.noPartial.cashPerOpTargetNet)} líq. (+${formatBRL(costPerOpRt)} taxas/op) · ${mgmt.noPartial.contracts} ct`}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {isNegativeExpectancy
+                  ? 'Com expectativa negativa ou zero, não há meta por operação que feche o plano no lucro.'
+                  : `Em ${mgmt.opsPerDay} ${mgmt.opsPerDay === 1 ? 'operação' : 'operações'} no dia, soma ${formatBRL(mgmt.dailyGainNet)} líquidos. Com ${formatNumber(metrics.daysGain, 1)} dias de gain, atinge ${formatBRL(metrics.plan.target)}.`}
+              </p>
+            </div>
+
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Limite de perda por operação
+                </div>
+                <div className="text-right shrink-0 font-mono tabular-nums">
+                  <div className="text-base font-bold text-red-700 dark:text-red-400">
+                    {isNegativeExpectancy ? '—' : formatBRL(mgmt.noPartial.cashPerOpStopGross)}{' '}
+                    {!isNegativeExpectancy && <span className="text-[11px] font-normal">bruto</span>}
+                  </div>
+                  <div className="text-[11px] text-red-700 dark:text-red-400 font-semibold">
+                    {isNegativeExpectancy ? '—' : `-${formatPts(mgmt.noPartial.ptsPerOpStop, metrics.effectiveAsset)}`}
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                {isNegativeExpectancy
+                  ? 'Inviável neste setup'
+                  : `${formatBRL(mgmt.noPartial.cashPerOpStopNet)} líq. (-${formatBRL(costPerOpRt)} taxas/op) · ${formatPct(mgmt.ddRiskPctPerDay, 1)} DD/dia`}
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {isNegativeExpectancy
+                  ? 'Ajuste a assertividade ou o payoff acima para calcular o limite de perda por operação.'
+                  : `Stop já descontando taxas para não passar de ${formatBRL(mgmt.noPartial.cashPerOpStopNet)}/op (${formatBRL(mgmt.dailyLossNet)}/dia · ${formatNumber(mgmt.folegoDays, 1)}d de fôlego no DD).${mgmt.firmDailyStop ? ` Limite diário da mesa: ${formatBRL(mgmt.firmDailyStop)}.` : ''}`}
+              </p>
+            </div>
+
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Mão cheia sem parcial
+                </div>
+                <div className="text-right shrink-0 font-mono tabular-nums">
+                  <div className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    {mgmt.noPartial.contracts} ct
+                  </div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {isNegativeExpectancy
+                      ? '—'
+                      : `+${formatPts(mgmt.noPartial.ptsPerOpTarget, metrics.effectiveAsset)} / -${formatPts(mgmt.noPartial.ptsPerOpStop, metrics.effectiveAsset)}`}
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Saída única no alvo · Taxas {formatBRL(mgmt.noPartial.dailyCostRt)}/dia
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {isNegativeExpectancy
+                  ? 'Aguardando uma relação acerto × payoff viável.'
+                  : `Entra com ${mgmt.noPartial.contracts} ${mgmt.noPartial.contracts === 1 ? 'contrato' : 'contratos'} e encerra tudo no alvo bruto de +${formatPts(mgmt.noPartial.ptsPerOpTarget, metrics.effectiveAsset)} (ou estopa em -${formatPts(mgmt.noPartial.ptsPerOpStop, metrics.effectiveAsset)}).`}
+              </p>
+            </div>
+
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Mão cheia com parcial
+                </div>
+                <div className="text-right shrink-0 font-mono tabular-nums">
+                  {mgmt.withPartial.available ? (
+                    <>
+                      <div className="text-base font-bold text-slate-900 dark:text-slate-100">
+                        {mgmt.withPartial.contracts} ct
+                      </div>
+                      {!isNegativeExpectancy && (
+                        <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                          +{formatPts(mgmt.withPartial.partialPlan.partialPts, metrics.effectiveAsset)} / +{formatPts(mgmt.withPartial.partialPlan.runnerPtsNeeded, metrics.effectiveAsset)}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">Exige mín. 2 ct</span>
+                  )}
+                </div>
+              </div>
+              {mgmt.withPartial.available && !isNegativeExpectancy && (
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  {mgmt.withPartial.partialPlan.partialContracts} ct parcial + {mgmt.withPartial.partialPlan.runnerContracts} ct final · Stop -{formatPts(mgmt.withPartial.partialPlan.stopPts, metrics.effectiveAsset)}
+                </div>
+              )}
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {!mgmt.withPartial.available
+                  ? 'Esta mesa permite no máximo 1 contrato, impossibilitando saída parcial.'
+                  : isNegativeExpectancy
+                    ? 'Ajuste acerto e payoff para calcular os pontos da parcial e da mão final.'
+                    : `Garante +${formatBRL(mgmt.withPartial.partialPlan.partialCash)} na 1ª saída (${mgmt.withPartial.partialPlan.partialContracts} ct em +${formatPts(mgmt.withPartial.partialPlan.partialPts, metrics.effectiveAsset)}) e conduz ${mgmt.withPartial.partialPlan.runnerContracts} ct até +${formatPts(mgmt.withPartial.partialPlan.runnerPtsNeeded, metrics.effectiveAsset)}.`}
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden md:block overflow-x-auto table-scroll">
             <table className="w-full text-left text-sm border-collapse min-w-[700px]">
               <thead>
                 <tr className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
@@ -1066,9 +1241,9 @@ export function RiskView({
       {/* 5. Projection Chart */}
       <div className="space-y-6">
 
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100">
               Curva de projeção (meta em {metrics.effectiveDays} de {metrics.totalBusinessDays} dias úteis · folga 10%)
             </h2>
             <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
@@ -1095,7 +1270,77 @@ export function RiskView({
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto table-scroll">
+          {/* Mobile tappable scenario cards */}
+          <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+            {scenarios.map((s) => {
+              const isActive = s.contracts === active.contracts && s.opsPerDay === active.opsPerDay;
+              return (
+                <button
+                  key={`m-${s.contracts}-${s.opsPerDay}`}
+                  type="button"
+                  onClick={() =>
+                    onUpdateProfile({ preferredContracts: s.contracts, preferredOpsPerDay: s.opsPerDay })
+                  }
+                  className={`w-full text-left p-3.5 space-y-2 transition-colors cursor-pointer ${
+                    isActive ? 'bg-teal-50/70 dark:bg-teal-950/35' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {s.contracts} {s.contracts === 1 ? 'contrato' : 'contratos'} · {s.opsPerDay} op/d
+                      {s.contracts === ideal.contracts && s.opsPerDay === ideal.opsPerDay && (
+                        <span className="ml-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                          (Ideal)
+                        </span>
+                      )}
+                      {s.contracts === metrics.plan.maxContracts && (
+                        <span className="ml-1.5 text-[11px] font-normal text-amber-700 dark:text-amber-400">
+                          (Limite)
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`text-xs font-semibold shrink-0 ${
+                        s.healthLabel === 'Sadio'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : s.healthLabel === 'Pesado'
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      {s.healthLabel}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                    <div>
+                      <span className="block font-sans text-[10px] text-slate-500 dark:text-slate-400">Gain / op</span>
+                      <span className="text-teal-700 dark:text-teal-400 font-semibold">
+                        {formatPts(s.ptsPerOpTarget, metrics.effectiveAsset)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block font-sans text-[10px] text-slate-500 dark:text-slate-400">Stop / op</span>
+                      <span className="text-red-700 dark:text-red-400 font-semibold">
+                        {formatPts(s.ptsPerOpStop, metrics.effectiveAsset)}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="block font-sans text-[10px] text-slate-500 dark:text-slate-400">% DD / dia</span>
+                      <span className="text-slate-900 dark:text-slate-100 font-semibold">
+                        {formatPct(s.ddRiskPctPerDay, 1)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <span>Meta/dia: {formatPts(s.ptsPerDayTarget, metrics.effectiveAsset)}</span>
+                    <span>Taxas: {formatBRL(s.totalPeriodCost)}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto table-scroll">
             <table className="w-full text-sm border-collapse min-w-[760px]">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
