@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { PropPlan, TraderProfile } from '../src/types';
 import {
+  DEFAULT_FALLBACK_PLAN_ID,
   DEFAULT_TRADER_PROFILE,
   buildDynamicContractOptions,
   buildDynamicOpsOptions,
   buildOperationalManagementPlan,
+  buildPlanHealthChecklist,
   buildProjectionCurve,
+  buildScenarioAlerts,
   buildScenarioMatrix,
   buildSetupForConfig,
   computeApprovalBusinessDays,
@@ -18,6 +21,7 @@ import {
   detectProfileIncoherence,
   evaluatePlan,
   findRecommendedHealthySetup,
+  hasCompletedMesaIdeal,
   sanitizeTraderProfile,
   selectIdealAndClosestByFee,
 } from './calc';
@@ -112,7 +116,7 @@ describe('Motor de cálculo backend (server/calc.ts)', () => {
     const plan = makePlan({ target: 5000, drawdown: 5000, maxContracts: 50 });
     const exact = computeExactDailyTargets(plan.target, 36, 0, 70, 1);
 
-    const singleOp = buildSetupForConfig(plan, 5, 1, exact.dailyTarget, exact.dailyStop, exact.effectiveDays, 'WDO', 10, 2.5);
+    const singleOp = buildSetupForConfig(plan, 7, 1, exact.dailyTarget, exact.dailyStop, exact.effectiveDays, 'WDO', 10, 2.5);
     const twoOps = buildSetupForConfig(plan, 5, 2, exact.dailyTarget, exact.dailyStop, exact.effectiveDays, 'WDO', 10, 2.5);
     const sixOps = buildSetupForConfig(plan, 2, 6, exact.dailyTarget, exact.dailyStop, exact.effectiveDays, 'WDO', 10, 2.5);
     const sevenOps = buildSetupForConfig(plan, 2, 7, exact.dailyTarget, exact.dailyStop, exact.effectiveDays, 'WDO', 10, 2.5);
@@ -182,14 +186,70 @@ describe('Motor de cálculo backend (server/calc.ts)', () => {
     assert.equal(limitRow.scenarioLabel, 'Pesado');
     assert.match(limitRow.scenarioReason, /Stop curto|Taxas/i);
 
-    const plus25Row = scenarios30.find((s) => s.contracts === 5 && s.opsPerDay === 3);
-    assert.ok(plus25Row, 'cenário 5 ct (+25%) deve existir');
-    assert.equal(plus25Row.scenarioLabel, 'Sadio');
+    // Ideal no Growth (30d) escolhe combinação com alvo <= 4 pts e pts/dia <= 15 pts (100% Sadio)
+    assert.ok(idealRow.ptsPerOpTarget <= 4.0 + 1e-6, `ideal target=${idealRow.ptsPerOpTarget}`);
+    assert.ok(idealRow.ptsPerDayTarget <= 15.0 + 1e-6, `ideal ptsDay=${idealRow.ptsPerDayTarget}`);
 
-    const plus50Row = scenarios30.find((s) => s.contracts === 6 && s.opsPerDay === 2);
-    assert.ok(plus50Row, 'cenário 6 ct (+50%) deve existir');
-    assert.equal(plus50Row.scenarioLabel, 'Atenção');
-    assert.match(plus50Row.scenarioReason, /\+50% acima do ideal/);
+    // 4 ct · 3 op/d em 18d úteis tem alvo 4,2 pts (> 4 e < 6) -> Atenção por já pagar o payoff
+    const fourCtThreeOps = buildSetupForConfig(
+      growth30,
+      4,
+      3,
+      472.22,
+      472.22,
+      18,
+      'WDO',
+      10,
+      2.5,
+      false,
+    );
+    assert.ok(fourCtThreeOps.ptsPerOpTarget > 4.0 && fourCtThreeOps.ptsPerOpTarget < 6.0);
+    assert.equal(fourCtThreeOps.scenarioLabel, 'Atenção');
+    assert.match(fourCtThreeOps.scenarioReason, /Alvo > 4 pts/);
+
+    // 2 ct · 3 op/d tem alvo ~8,1 pts (>= 6 sem parcial) e > 20 pts/dia -> Pesado (nunca "Stop muito largo")
+    const twoCtThreeOps = buildSetupForConfig(
+      growth30,
+      2,
+      3,
+      m30.exactDailyTarget,
+      m30.exactDailyStop,
+      m30.effectiveDays,
+      m30.effectiveAsset,
+      m30.pointValue,
+      m30.costPerContractRt,
+      false,
+    );
+    assert.equal(twoCtThreeOps.scenarioLabel, 'Pesado');
+    assert.match(twoCtThreeOps.scenarioReason, /Alvo ≥ 6 pts s\/ parcial/);
+    assert.match(twoCtThreeOps.scenarioReason, /Pts\/dia > 20 pts/);
+    assert.doesNotMatch(twoCtThreeOps.scenarioReason, /Stop muito largo/i);
+
+    // Alvo >= 6 pts SEM parcial é Pesado, mas COM parcial (>= 2 ct) cai para Atenção quando Pts/dia <= 15
+    const longTargetPlan = makePlan({ target: 3000, drawdown: 5000, maxContracts: 30 });
+    const sixPtsNoPartial = buildSetupForConfig(longTargetPlan, 2, 2, 240, 200, 30, 'WDO', 10, 2.5, false);
+    assert.ok(sixPtsNoPartial.ptsPerOpTarget >= 6.0, `target=${sixPtsNoPartial.ptsPerOpTarget}`);
+    assert.ok(sixPtsNoPartial.ptsPerDayTarget <= 15.0, `ptsDay=${sixPtsNoPartial.ptsPerDayTarget}`);
+    assert.equal(sixPtsNoPartial.scenarioLabel, 'Pesado');
+    assert.match(sixPtsNoPartial.scenarioReason, /Alvo ≥ 6 pts s\/ parcial/);
+
+    const sixPtsWithPartial = buildSetupForConfig(longTargetPlan, 2, 2, 240, 200, 30, 'WDO', 10, 2.5, true);
+    assert.equal(sixPtsWithPartial.scenarioLabel, 'Atenção');
+    assert.match(sixPtsWithPartial.scenarioReason, /Alvo ≥ 6 pts \(exige parcial\)/);
+
+    const plus50Setup = buildSetupForConfig(
+      growth30,
+      6,
+      2,
+      m30.exactDailyTarget,
+      m30.exactDailyStop,
+      m30.effectiveDays,
+      m30.effectiveAsset,
+      m30.pointValue,
+      m30.costPerContractRt,
+    );
+    assert.equal(plus50Setup.scenarioLabel, 'Atenção');
+    assert.match(plus50Setup.scenarioReason, /\+50% acima do ideal/);
 
     const fiveOpsSetup = buildSetupForConfig(
       growth30,
@@ -205,10 +265,23 @@ describe('Motor de cálculo backend (server/calc.ts)', () => {
     assert.equal(fiveOpsSetup.scenarioLabel, 'Atenção');
     assert.match(fiveOpsSetup.scenarioReason, /5 op\/d/);
 
-    const sixOpsRow = scenarios30.find((s) => s.opsPerDay === 6);
-    assert.ok(sixOpsRow, 'cenário 6 op/d deve existir');
-    assert.equal(sixOpsRow.scenarioLabel, 'Atenção');
-    assert.match(sixOpsRow.scenarioReason, /6 op\/d/);
+    // Stop de 8 a 10 pts no WDO com alvo <= 4 pts e meta diária <= 15 pts/dia NÃO é penalizado como "Stop largo"
+    const wideStopOk = buildSetupForConfig(
+      makePlan({ target: 3000, drawdown: 5000, maxContracts: 30 }),
+      2,
+      2,
+      140,
+      360,
+      30,
+      'WDO',
+      10,
+      2.5,
+    );
+    assert.ok(wideStopOk.ptsPerOpStop >= 8 && wideStopOk.ptsPerOpStop <= 10, `stop=${wideStopOk.ptsPerOpStop}`);
+    assert.ok(wideStopOk.ptsPerOpTarget <= 4.0, `target=${wideStopOk.ptsPerOpTarget}`);
+    assert.ok(wideStopOk.ptsPerDayTarget <= 15, `ptsDay=${wideStopOk.ptsPerDayTarget}`);
+    assert.equal(wideStopOk.scenarioLabel, 'Sadio');
+    assert.doesNotMatch(wideStopOk.scenarioReason, /Stop/i);
 
     const apex60 = makePlan({
       id: 'lvl-apex-60-test',
@@ -226,10 +299,8 @@ describe('Motor de cálculo backend (server/calc.ts)', () => {
     const m60 = evaluatePlan(apex60, profile60, '2026-05-04');
     const scenarios60 = buildScenarioMatrix(m60);
     const hasSingleOp = scenarios60.some((s) => s.opsPerDay === 1 && s.scenarioLabel === 'Atenção');
-    const hasSixOps = scenarios60.some((s) => s.opsPerDay === 6 && s.scenarioLabel === 'Atenção');
     const hasSadio = scenarios60.some((s) => s.scenarioLabel === 'Sadio');
     assert.equal(hasSingleOp, true);
-    assert.equal(hasSixOps, true);
     assert.equal(hasSadio, true);
   });
 
@@ -392,5 +463,278 @@ describe('Motor de cálculo backend (server/calc.ts)', () => {
     const plan = makePlan({ maxContracts: 6 });
     const setup = buildSetupForConfig(plan, 20, 2, 200, 200, 30, 'WDO', 10, 2.5);
     assert.equal(setup.contracts, 6);
+  });
+
+  it('calcula parcial sem duplicar taxas e mantendo 1ª saída sempre abaixo do alvo final', () => {
+    const growth30 = makePlan({
+      id: 'lvl-growth-30-partial',
+      name: 'Growth (30 dias)',
+      target: 3400,
+      drawdown: 3840,
+      maxContracts: 30,
+      maxDays: 30,
+    });
+    const profileIdeal: TraderProfile = {
+      ...DEFAULT_TRADER_PROFILE,
+      startDate: '2026-12-31',
+      approvalDays: 30,
+      partialEnabled: true,
+      partialPct: 50,
+      partialTargetPts: null,
+    };
+    const mIdeal = evaluatePlan(growth30, profileIdeal, '2026-12-31');
+    const mgmtIdeal = buildOperationalManagementPlan(mIdeal, profileIdeal);
+    // Weighted avg win pts of partial must equal full-hand ptsPerOpTarget (no double-counted fees)
+    assert.ok(
+      Math.abs(mgmtIdeal.withPartial.partialPlan.weightedAvgWinPts - mgmtIdeal.noPartial.ptsPerOpTarget) < 1e-6,
+      `weighted=${mgmtIdeal.withPartial.partialPlan.weightedAvgWinPts} vs full=${mgmtIdeal.noPartial.ptsPerOpTarget}`,
+    );
+    assert.ok(
+      mgmtIdeal.withPartial.partialPlan.partialPts < mgmtIdeal.withPartial.partialPlan.runnerPtsNeeded,
+      `partial=${mgmtIdeal.withPartial.partialPlan.partialPts} vs runner=${mgmtIdeal.withPartial.partialPlan.runnerPtsNeeded}`,
+    );
+
+    // Even when full-hand target is below default 3.0 pts (5 ct · 4 op/d -> 2.6 pts), auto partial stays < runner
+    const profileTight: TraderProfile = {
+      ...profileIdeal,
+      preferredContracts: 5,
+      preferredOpsPerDay: 4,
+    };
+    const mTight = evaluatePlan(growth30, profileTight, '2026-12-31');
+    const mgmtTight = buildOperationalManagementPlan(mTight, profileTight);
+    assert.ok(mgmtTight.noPartial.ptsPerOpTarget < 3.0);
+    assert.ok(
+      mgmtTight.withPartial.partialPlan.partialPts < mgmtTight.withPartial.partialPlan.runnerPtsNeeded,
+      `tight partial=${mgmtTight.withPartial.partialPlan.partialPts} vs runner=${mgmtTight.withPartial.partialPlan.runnerPtsNeeded}`,
+    );
+    assert.ok(
+      Math.abs(mgmtTight.withPartial.partialPlan.weightedAvgWinPts - mgmtTight.noPartial.ptsPerOpTarget) < 1e-6,
+    );
+  });
+
+  it('mantém 100% OK no Checklist de saúde no cenário ideal e sinaliza Atenção/Pesado nos desvios', () => {
+    const growth30 = makePlan({
+      id: 'lvl-growth-30-checklist',
+      name: 'Growth (30 dias)',
+      target: 3400,
+      drawdown: 3840,
+      dailyStop: null,
+      maxContracts: 30,
+      maxDays: 30,
+    });
+    const baseProfile: TraderProfile = {
+      ...DEFAULT_TRADER_PROFILE,
+      startDate: '2026-12-31',
+      approvalDays: 30,
+    };
+
+    // Ideal setup (4 ct · 4 op/d): every single checklist item must be 'ok'
+    const mIdeal = evaluatePlan(growth30, baseProfile, '2026-12-31');
+    const idealChecklist = buildPlanHealthChecklist(mIdeal, baseProfile);
+    assert.equal(idealChecklist.length, 8);
+    assert.equal(
+      idealChecklist.every((item) => item.status === 'ok'),
+      true,
+      `itens não-OK no ideal: ${JSON.stringify(idealChecklist.filter((i) => i.status !== 'ok'))}`,
+    );
+
+    const statusById = (items: ReturnType<typeof buildPlanHealthChecklist>, id: string) =>
+      items.find((i) => i.id === id)?.status;
+
+    // 2 ct · 4 op/d -> target_and_daily_pts Pesado
+    const mTwoCt = evaluatePlan(growth30, { ...baseProfile, preferredContracts: 2, preferredOpsPerDay: 4 }, '2026-12-31');
+    assert.equal(statusById(buildPlanHealthChecklist(mTwoCt, baseProfile), 'target_and_daily_pts'), 'heavy');
+
+    // 3 ct · 5 op/d -> ops_per_day Atenção & target_and_daily_pts Atenção
+    const mFiveOps = evaluatePlan(growth30, { ...baseProfile, preferredContracts: 3, preferredOpsPerDay: 5 }, '2026-12-31');
+    const fiveOpsList = buildPlanHealthChecklist(mFiveOps, baseProfile);
+    assert.equal(statusById(fiveOpsList, 'ops_per_day'), 'attention');
+    assert.equal(statusById(fiveOpsList, 'target_and_daily_pts'), 'attention');
+
+    // 5 ct · 3 op/d (acima da faixa ideal 3–4 ct) -> Atenção em Cenários e no item contracts do Checklist
+    const mAboveIdeal = evaluatePlan(growth30, { ...baseProfile, preferredContracts: 5, preferredOpsPerDay: 3 }, '2026-12-31');
+    assert.equal(mAboveIdeal.activeSetup.scenarioLabel, 'Atenção');
+    assert.match(mAboveIdeal.activeSetup.scenarioReason, /Acima da faixa ideal/i);
+    assert.equal(statusById(buildPlanHealthChecklist(mAboveIdeal, baseProfile), 'contracts'), 'attention');
+
+    // 5 ct · 4 op/d -> contracts, stop_per_op & fees Atenção
+    const mFiveCtFourOps = evaluatePlan(growth30, { ...baseProfile, preferredContracts: 5, preferredOpsPerDay: 4 }, '2026-12-31');
+    const fiveFourList = buildPlanHealthChecklist(mFiveCtFourOps, baseProfile);
+    assert.equal(statusById(fiveFourList, 'contracts'), 'attention');
+    assert.equal(statusById(fiveFourList, 'stop_per_op'), 'attention');
+    assert.equal(statusById(fiveFourList, 'fees'), 'attention');
+
+    // 8 ct · 2 op/d -> contracts Atenção (+100% acima do teto ideal de 4 ct)
+    const mEightCt = evaluatePlan(growth30, { ...baseProfile, preferredContracts: 8, preferredOpsPerDay: 2 }, '2026-12-31');
+    assert.equal(statusById(buildPlanHealthChecklist(mEightCt, baseProfile), 'contracts'), 'attention');
+
+    // 30 ct · 4 op/d -> contracts, stop_per_op & fees Pesado
+    const mLimit = evaluatePlan(growth30, { ...baseProfile, preferredContracts: 30, preferredOpsPerDay: 4 }, '2026-12-31');
+    const limitList = buildPlanHealthChecklist(mLimit, baseProfile);
+    assert.equal(statusById(limitList, 'contracts'), 'heavy');
+    assert.equal(statusById(limitList, 'stop_per_op'), 'heavy');
+    assert.equal(statusById(limitList, 'fees'), 'heavy');
+
+    // Trailing Intradiário -> firm_structure Pesado
+    const trailingPlan = makePlan({ ...growth30, ddType: 'Trailing Intradiário' });
+    const mTrailing = evaluatePlan(trailingPlan, baseProfile, '2026-12-31');
+    assert.equal(statusById(buildPlanHealthChecklist(mTrailing, baseProfile), 'firm_structure'), 'heavy');
+
+    // Shortened deadline pushing DD/day > 15% -> daily_risk Pesado
+    const shortProfile: TraderProfile = { ...baseProfile, approvalDays: 15 };
+    const mShort = evaluatePlan(growth30, shortProfile, '2026-12-31');
+    assert.ok(mShort.activeSetup.ddRiskPctPerDay > 15);
+    assert.equal(statusById(buildPlanHealthChecklist(mShort, shortProfile), 'daily_risk'), 'heavy');
+  });
+
+  it('buildScenarioAlerts e scenarios refletem partialEnabled e mesma régua do checklist', () => {
+    const growth30 = makePlan({
+      id: 'lvl-growth-30d',
+      name: 'Growth (30d)',
+      target: 3840,
+      drawdown: 3840,
+      maxContracts: 30,
+      maxDays: 30,
+    });
+    const baseProfile: TraderProfile = {
+      ...DEFAULT_TRADER_PROFILE,
+      startDate: '2026-12-31',
+      approvalDays: 30,
+      partialEnabled: true,
+    };
+
+    // Ideal setup -> zero alerts
+    const resIdeal = computeWorkspaceEvaluation([growth30], baseProfile, growth30.id, '2026-12-31');
+    assert.ok(resIdeal.selectedRiskDetail);
+    assert.equal(resIdeal.selectedRiskDetail.alerts.length, 0);
+
+    // 5 ct · 3 op/d -> Atenção alert for above-ideal contracts
+    const mAboveIdeal = evaluatePlan(
+      growth30,
+      { ...baseProfile, preferredContracts: 5, preferredOpsPerDay: 3 },
+      '2026-12-31',
+    );
+    const aboveAlerts = buildScenarioAlerts(mAboveIdeal, baseProfile);
+    assert.equal(aboveAlerts.length, 1);
+    assert.equal(aboveAlerts[0].level, 'amber');
+    assert.match(aboveAlerts[0].body, /faixa ideal/i);
+
+    // Partial toggle propagates to selectedRiskDetail.scenarios
+    const targetPlan = makePlan({
+      id: 'long-target-plan',
+      target: 3000,
+      drawdown: 4000,
+      maxContracts: 20,
+      maxDays: 30,
+    });
+    const withPartial = computeWorkspaceEvaluation(
+      [targetPlan],
+      { ...baseProfile, partialEnabled: true },
+      targetPlan.id,
+      '2026-12-31',
+    );
+    const withoutPartial = computeWorkspaceEvaluation(
+      [targetPlan],
+      { ...baseProfile, partialEnabled: false },
+      targetPlan.id,
+      '2026-12-31',
+    );
+    const rowWith = withPartial.selectedRiskDetail?.scenarios.find((s) => s.ptsPerOpTarget >= 6 && s.contracts >= 2);
+    const rowWithout = withoutPartial.selectedRiskDetail?.scenarios.find(
+      (s) => rowWith && s.contracts === rowWith.contracts && s.opsPerDay === rowWith.opsPerDay,
+    );
+    if (rowWith && rowWithout) {
+      assert.doesNotMatch(rowWith.scenarioReason, /s\/ parcial/i);
+      assert.equal(rowWithout.scenarioLabel, 'Pesado');
+    }
+  });
+
+  it('indica sempre LVL Trading Apex (60 dias) quando o usuário não passou pela etapa Mesa Ideal', () => {
+    const startPlan = makePlan({
+      id: 'lvl-start',
+      firm: 'LVL Trading',
+      name: 'Start',
+      fee: 299,
+      target: 1400,
+      drawdown: 1800,
+      maxContracts: 10,
+      maxDays: 60,
+    });
+    const growthPlan = makePlan({
+      id: 'lvl-growth-30d',
+      firm: 'LVL Trading',
+      name: 'Growth (30 dias)',
+      fee: 385,
+      target: 3840,
+      drawdown: 3840,
+      maxContracts: 30,
+      maxDays: 30,
+    });
+    const apex60 = makePlan({
+      id: DEFAULT_FALLBACK_PLAN_ID,
+      firm: 'LVL Trading',
+      name: 'Apex (60 dias)',
+      category: '60 dias',
+      fee: 585,
+      target: 6550,
+      drawdown: 7500,
+      maxContracts: 50,
+      maxDays: 60,
+    });
+    const catalog = [startPlan, growthPlan, apex60];
+
+    // Sem passar por Mesa Ideal (mesmo alterando assertividade, payoff, prazo ou ativo em Gestão)
+    assert.equal(hasCompletedMesaIdeal(DEFAULT_TRADER_PROFILE), false);
+    const resDefault = computeWorkspaceEvaluation(
+      catalog,
+      { ...DEFAULT_TRADER_PROFILE, startDate: '2026-12-31' },
+      null,
+      '2026-12-31',
+    );
+    assert.equal(resDefault.recommendedPlanId, DEFAULT_FALLBACK_PLAN_ID);
+    assert.equal(resDefault.selectedPlanId, DEFAULT_FALLBACK_PLAN_ID);
+    assert.equal(resDefault.idealPlusClosest.ideal?.plan.id, DEFAULT_FALLBACK_PLAN_ID);
+    assert.equal(
+      resDefault.selectedRiskDetail?.checklist.every((item) => item.status === 'ok'),
+      true,
+    );
+
+    const resTweakedGestao = computeWorkspaceEvaluation(
+      catalog,
+      {
+        ...DEFAULT_TRADER_PROFILE,
+        winRatePct: 60,
+        payoff: 1.5,
+        approvalDays: 45,
+        preferredContracts: 5,
+        preferredOpsPerDay: 3,
+      },
+      null,
+      '2026-12-31',
+    );
+    assert.equal(resTweakedGestao.recommendedPlanId, DEFAULT_FALLBACK_PLAN_ID);
+    assert.equal(resTweakedGestao.selectedPlanId, DEFAULT_FALLBACK_PLAN_ID);
+
+    // Após passar por Mesa Ideal (flag completedMesaIdeal ou preenchimento de diagnóstico), usa faixa ideal
+    const profileAfterWizard: TraderProfile = {
+      ...DEFAULT_TRADER_PROFILE,
+      completedMesaIdeal: true,
+    };
+    assert.equal(hasCompletedMesaIdeal(profileAfterWizard), true);
+    const resAfterWizard = computeWorkspaceEvaluation(catalog, profileAfterWizard, null, '2026-12-31');
+    assert.notEqual(resAfterWizard.recommendedPlanId, DEFAULT_FALLBACK_PLAN_ID);
+    assert.ok(
+      resAfterWizard.recommendedPlanId === 'lvl-start' ||
+        resAfterWizard.recommendedPlanId === 'lvl-growth-30d',
+    );
+
+    // Preencher margem/capital em Mesa Ideal também ativa a recomendação personalizada
+    const profileWithCapital: TraderProfile = {
+      ...DEFAULT_TRADER_PROFILE,
+      currentCapital: 600,
+    };
+    assert.equal(hasCompletedMesaIdeal(profileWithCapital), true);
+    const resWithCapital = computeWorkspaceEvaluation(catalog, profileWithCapital, null, '2026-12-31');
+    assert.equal(resWithCapital.recommendedPlanId, 'lvl-start');
   });
 });

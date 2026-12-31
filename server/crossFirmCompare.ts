@@ -286,67 +286,76 @@ export function computeCrossFirmComparison(
     return true;
   };
 
-  // Compute per-firm totals & matches (before applying firm toggle) so firm filter buttons stay informative
+  // Single pass: compute per-firm stats AND collect matched plans without running filters twice
   const firmStatsMap = new Map<string, CrossFirmFirmStat>();
+  const matchedPlans: CrossFirmPlanItem[] = [];
   for (const item of allItems) {
     const firm = item.metrics.plan.firm.trim();
-    const existing = firmStatsMap.get(firm) ?? {
-      firm,
-      totalCount: 0,
-      matchedCount: 0,
-      promoCount: 0,
-    };
+    let existing = firmStatsMap.get(firm);
+    if (!existing) {
+      existing = { firm, totalCount: 0, matchedCount: 0, promoCount: 0 };
+      firmStatsMap.set(firm, existing);
+    }
     existing.totalCount += 1;
     if (item.hasPromo) existing.promoCount += 1;
     if (matchesNonFirmFilters(item)) {
       existing.matchedCount += 1;
+      if (selectedFirmKeys.size === 0 || selectedFirmKeys.has(normalizeText(firm))) {
+        matchedPlans.push(item);
+      }
     }
-    firmStatsMap.set(firm, existing);
   }
 
   const availableFirms = Array.from(firmStatsMap.values()).sort((a, b) =>
     a.firm.localeCompare(b.firm, 'pt-BR'),
   );
+  matchedPlans.sort((a, b) => compareItems(a, b, filters.sortBy));
 
-  const matchedPlans = allItems
-    .filter((item) => {
-      if (selectedFirmKeys.size > 0 && !selectedFirmKeys.has(normalizeText(item.metrics.plan.firm))) {
-        return false;
-      }
-      return matchesNonFirmFilters(item);
-    })
-    .sort((a, b) => compareItems(a, b, filters.sortBy));
-
-  // Pick 1 best champion per distinct firm from matchedPlans
+  // Single O(N) pass for per-firm champions and summary min/max/best stats
   const championByFirm = new Map<string, CrossFirmPlanItem>();
+  let promoCount = 0;
+  let minEffectivePrice: number | null = null;
+  let maxEffectivePrice: number | null = null;
+  let minTarget: number | null = null;
+  let maxTarget: number | null = null;
+  let lowestPriceItem: CrossFirmPlanItem | null = null;
+  let highestLeverageItem: CrossFirmPlanItem | null = null;
+  let bestValueItem: CrossFirmPlanItem | null = null;
+
   for (const item of matchedPlans) {
     const firmKey = item.metrics.plan.firm.trim();
     if (!championByFirm.has(firmKey)) {
       championByFirm.set(firmKey, item);
     }
+    if (item.hasPromo) promoCount += 1;
+
+    const target = item.metrics.plan.target;
+    if (minTarget === null || target < minTarget) minTarget = target;
+    if (maxTarget === null || target > maxTarget) maxTarget = target;
+
+    if (item.effectivePrice !== null) {
+      if (minEffectivePrice === null || item.effectivePrice < minEffectivePrice) {
+        minEffectivePrice = item.effectivePrice;
+        lowestPriceItem = item;
+      }
+      if (maxEffectivePrice === null || item.effectivePrice > maxEffectivePrice) {
+        maxEffectivePrice = item.effectivePrice;
+      }
+    }
+
+    if (
+      item.effectiveLeverage !== null &&
+      (highestLeverageItem === null ||
+        item.effectiveLeverage > (highestLeverageItem.effectiveLeverage as number))
+    ) {
+      highestLeverageItem = item;
+    }
+
+    if (bestValueItem === null || compareItems(item, bestValueItem, 'score') < 0) {
+      bestValueItem = item;
+    }
   }
   const bestByFirm = Array.from(championByFirm.values());
-
-  const pricedMatches = matchedPlans.filter((i) => i.effectivePrice !== null);
-  const leverageMatches = matchedPlans.filter((i) => i.effectiveLeverage !== null);
-
-  const lowestPriceItem =
-    pricedMatches.length > 0
-      ? [...pricedMatches].sort((a, b) => (a.effectivePrice as number) - (b.effectivePrice as number))[0]
-      : null;
-  const highestLeverageItem =
-    leverageMatches.length > 0
-      ? [...leverageMatches].sort(
-          (a, b) => (b.effectiveLeverage as number) - (a.effectiveLeverage as number),
-        )[0]
-      : null;
-  const bestValueItem =
-    matchedPlans.length > 0
-      ? [...matchedPlans].sort((a, b) => compareItems(a, b, 'score'))[0]
-      : null;
-
-  const prices = pricedMatches.map((i) => i.effectivePrice as number);
-  const targets = matchedPlans.map((i) => i.metrics.plan.target);
 
   return {
     filters,
@@ -358,11 +367,11 @@ export function computeCrossFirmComparison(
       totalFirms: availableFirms.length,
       matchedCount: matchedPlans.length,
       totalCatalogPlans: allItems.length,
-      promoCount: matchedPlans.filter((i) => i.hasPromo).length,
-      minEffectivePrice: prices.length > 0 ? Math.min(...prices) : null,
-      maxEffectivePrice: prices.length > 0 ? Math.max(...prices) : null,
-      minTarget: targets.length > 0 ? Math.min(...targets) : null,
-      maxTarget: targets.length > 0 ? Math.max(...targets) : null,
+      promoCount,
+      minEffectivePrice,
+      maxEffectivePrice,
+      minTarget,
+      maxTarget,
       bestValuePlanId: bestValueItem?.metrics.plan.id ?? null,
       lowestPricePlanId: lowestPriceItem?.metrics.plan.id ?? null,
       highestLeveragePlanId: highestLeverageItem?.metrics.plan.id ?? null,

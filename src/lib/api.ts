@@ -32,6 +32,7 @@ export const DEFAULT_TRADER_PROFILE: TraderProfile = {
   partialPct: 50,
   partialTargetPts: null,
   moveStopToBreakeven: true,
+  completedMesaIdeal: false,
 };
 
 export const EXTERNAL_AI_PROMPT = `Analise o print da página de planos/promoção (ou o texto do regulamento) de uma mesa proprietária brasileira e retorne APENAS um JSON válido neste formato (sem texto extra):

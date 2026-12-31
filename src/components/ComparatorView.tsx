@@ -265,7 +265,14 @@ export function ComparatorView({
   const bestRecover = Math.min(...compared.map((c) => c.daysToRecoverFee ?? Infinity));
   const bestFee = Math.min(...compared.map((c) => c.totalFee ?? c.plan.fee ?? Infinity));
 
+  const markMesaIdealVisited = () => {
+    if (!profile.completedMesaIdeal) {
+      onUpdateProfile({ completedMesaIdeal: true });
+    }
+  };
+
   const goToPlans = (mode: 'curated' | 'range' | 'all') => {
+    markMesaIdealVisited();
     setRangeFilterMode(mode);
     let pool: string[];
     if (mode === 'curated' && curated.combined.length > 0) {
@@ -313,6 +320,7 @@ export function ComparatorView({
                   if (s.key === 4) {
                     goToPlans('curated');
                   } else {
+                    if (s.key === 3) markMesaIdealVisited();
                     setStep(s.key);
                   }
                 }}
@@ -461,7 +469,7 @@ export function ComparatorView({
                   <button
                     key={opt.key}
                     type="button"
-                    onClick={() => onUpdateProfile({ traderStage: opt.key })}
+                    onClick={() => onUpdateProfile({ traderStage: opt.key, completedMesaIdeal: true })}
                     className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
                       active
                         ? 'border-teal-700 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/30'
@@ -645,7 +653,10 @@ export function ComparatorView({
             </button>
             <button
               type="button"
-              onClick={() => setStep(3)}
+              onClick={() => {
+                markMesaIdealVisited();
+                setStep(3);
+              }}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 transition-colors cursor-pointer"
             >
               Calcular minha faixa ideal

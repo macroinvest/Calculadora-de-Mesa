@@ -181,6 +181,7 @@ export default function App() {
   const [calcError, setCalcError] = useState<string | null>(null);
   const hasCalculatedOnce = useRef(false);
   const hasSyncedInitialPlanDays = useRef(false);
+  const skipNextDebounceRef = useRef(false);
 
   const [darkMode, setDarkMode] = useState<boolean>(
     () => readStorage(STORAGE_KEYS.theme) === 'dark',
@@ -294,7 +295,8 @@ export default function App() {
     }
 
     const controller = new AbortController();
-    const delayMs = hasCalculatedOnce.current ? 50 : 0;
+    const delayMs = hasCalculatedOnce.current && !skipNextDebounceRef.current ? 50 : 0;
+    skipNextDebounceRef.current = false;
 
     const timer = window.setTimeout(() => {
       calculateWorkspaceApi(
@@ -317,11 +319,16 @@ export default function App() {
               res.metricsList[0]?.plan;
             if (activePlan) {
               const targetDays = getDefaultApprovalDaysForPlan(activePlan);
-              setProfile((prev) =>
-                prev.approvalDays === targetDays
-                  ? prev
-                  : { ...prev, approvalDays: targetDays, startDate: prev.startDate || todayIso, holidays: 0 },
-              );
+              setProfile((prev) => {
+                if (prev.approvalDays === targetDays) return prev;
+                skipNextDebounceRef.current = true;
+                return {
+                  ...prev,
+                  approvalDays: targetDays,
+                  startDate: prev.startDate || todayIso,
+                  holidays: 0,
+                };
+              });
             }
           }
         })
@@ -502,6 +509,18 @@ export default function App() {
     [showToast],
   );
 
+  const handleEditPlan = useCallback((plan: PropPlan) => {
+    setEditorState({ open: true, plan });
+  }, []);
+
+  const handleNewPlan = useCallback(() => {
+    setEditorState({ open: true, plan: null });
+  }, []);
+
+  const handleOpenImportModal = useCallback(() => setImportModalOpen(true), []);
+  const handleCloseImportModal = useCallback(() => setImportModalOpen(false), []);
+  const handleCloseEditor = useCallback(() => setEditorState({ open: false, plan: null }), []);
+
   const allowedTabKeys = useMemo(() => getAllowedTabsForRole(role), [role]);
   const navItems = useMemo(
     () => ALL_NAV_ITEMS.filter((item) => allowedTabKeys.includes(item.key)),
@@ -670,9 +689,9 @@ export default function App() {
                 onToggleCompare={handleToggleCompare}
                 onReplaceCompare={handleReplaceCompare}
                 onOpenRisk={handleOpenRisk}
-                onEditPlan={(plan) => setEditorState({ open: true, plan })}
+                onEditPlan={handleEditPlan}
                 onDeletePlan={handleDeletePlan}
-                onNewPlan={() => setEditorState({ open: true, plan: null })}
+                onNewPlan={handleNewPlan}
               />
             )}
 
@@ -705,7 +724,7 @@ export default function App() {
                 allPlans={plans}
                 canEdit={userCanImport}
                 onlyLvlActive={onlyLvlActive}
-                onEditPlan={(plan) => setEditorState({ open: true, plan })}
+                onEditPlan={handleEditPlan}
                 onOpenRisk={handleOpenRisk}
               />
             )}
@@ -722,7 +741,7 @@ export default function App() {
                 onApplyCrawledPlans={handleApplyCrawledPlans}
                 onImportBackup={handleImportBackup}
                 onResetCatalog={handleResetCatalog}
-                onOpenImportModal={() => setImportModalOpen(true)}
+                onOpenImportModal={handleOpenImportModal}
               />
             )}
 
@@ -777,7 +796,7 @@ export default function App() {
           {importModalOpen && (
             <ImportModal
               open={importModalOpen}
-              onClose={() => setImportModalOpen(false)}
+              onClose={handleCloseImportModal}
               existingPlans={plans}
               profile={profile}
               onApply={handleApplyImportedDrafts}
@@ -788,7 +807,7 @@ export default function App() {
             <PlanEditorModal
               open={editorState.open}
               initialPlan={editorState.plan}
-              onClose={() => setEditorState({ open: false, plan: null })}
+              onClose={handleCloseEditor}
               onSave={handleSavePlan}
             />
           )}

@@ -15,15 +15,34 @@ import type {
   PartialFullHandScenario,
   PlanFit,
   PlanFormat,
+  PlanHealthChecklistItem,
+  PlanHealthChecklistStatus,
   PlanMetrics,
   ProfileIncoherence,
   ProjectionPoint,
   PropPlan,
   RiskDetailPayload,
+  ScenarioAlertItem,
   SingleStopBreachScenario,
   TraderProfile,
   Verdict,
 } from '../src/types';
+
+const SERVER_BRL_2 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const SERVER_INT_0 = new Intl.NumberFormat('pt-BR', {
+  maximumFractionDigits: 0,
+});
+const B3_HOLIDAY_CACHE = new Map<number, Map<string, string>>();
+const MAX_OPS_SEARCH = 20;
+// Prioritize 2-4 op/d (Sadio) before 1 op/d or 5-6 op/d (Atenção) and 7+ op/d (Pesado).
+const OPS_PRIORITY_ORDER: readonly number[] = [
+  2, 3, 4, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+];
+
+export const DEFAULT_FALLBACK_PLAN_ID = 'lvl-apex-60d';
 
 export const DEFAULT_TRADER_PROFILE: TraderProfile = {
   winRatePct: 70,
@@ -49,7 +68,25 @@ export const DEFAULT_TRADER_PROFILE: TraderProfile = {
   partialPct: 50,
   partialTargetPts: null,
   moveStopToBreakeven: true,
+  completedMesaIdeal: false,
 };
+
+export function hasCompletedMesaIdeal(profile: Pick<
+  TraderProfile,
+  | 'completedMesaIdeal'
+  | 'currentCapital'
+  | 'currentContracts'
+  | 'desiredContracts'
+  | 'monthlyIncomeGoal'
+>): boolean {
+  return Boolean(
+    profile.completedMesaIdeal ||
+      (profile.currentCapital !== null && profile.currentCapital > 0) ||
+      (profile.currentContracts !== null && profile.currentContracts > 0) ||
+      (profile.desiredContracts !== null && profile.desiredContracts > 0) ||
+      (profile.monthlyIncomeGoal !== null && profile.monthlyIncomeGoal > 0),
+  );
+}
 
 function clampNum(val: unknown, fallback: number, min: number, max: number): number {
   const n = typeof val === 'number' ? val : Number(val);
@@ -101,6 +138,7 @@ export function sanitizeTraderProfile(raw: unknown): TraderProfile {
     partialPct: clampNum(src.partialPct, 50, 10, 90),
     partialTargetPts: optionalNum(src.partialTargetPts, 0.5, 5000),
     moveStopToBreakeven: src.moveStopToBreakeven !== false,
+    completedMesaIdeal: Boolean(src.completedMesaIdeal),
   };
 }
 
@@ -139,9 +177,33 @@ export function getHealthyPtsCeiling(asset: AssetCode): {
   minIdeal: number;
   ideal: number;
   max: number;
+  dayAttention: number;
+  dayHeavy: number;
+  targetAttention: number;
+  targetHeavyNoPartial: number;
 } {
-  if (asset === 'WIN') return { minHeavy: 100, minIdeal: 125, ideal: 200, max: 350 };
-  return { minHeavy: 2.0, minIdeal: 2.5, ideal: 4.0, max: 7.0 };
+  if (asset === 'WIN') {
+    return {
+      minHeavy: 100,
+      minIdeal: 125,
+      ideal: 200,
+      max: 500,
+      dayAttention: 750,
+      dayHeavy: 1000,
+      targetAttention: 200,
+      targetHeavyNoPartial: 300,
+    };
+  }
+  return {
+    minHeavy: 2.0,
+    minIdeal: 2.5,
+    ideal: 4.0,
+    max: 10.0,
+    dayAttention: 15.0,
+    dayHeavy: 20.0,
+    targetAttention: 4.0,
+    targetHeavyNoPartial: 6.0,
+  };
 }
 
 /**
@@ -243,6 +305,128 @@ export function computeMinPayoffForWinRate(winRatePct: number): number {
   return (100 - safeWr) / safeWr;
 }
 
+function fmtPtsLabel(value: number, asset: AssetCode): string {
+  if (asset === 'WIN') {
+    return `${SERVER_INT_0.format(Math.round(value))} pts`;
+  }
+  return `${value.toFixed(1).replace('.', ',')} pts`;
+}
+
+function fmtPctLabel(value: number, decimals = 1): string {
+  return `${value.toFixed(decimals).replace('.', ',')}%`;
+}
+
+function fmtBrlLabel(value: number): string {
+  return `R$ ${SERVER_BRL_2.format(value)}`;
+}
+
+/**
+ * Single source of truth for all operational risk flags shared across:
+ * - Cenários: poucos contratos vs. limite da mesa (buildSetupForConfig)
+ * - Checklist de saúde do plano (buildPlanHealthChecklist)
+ * - Alertas da seção Parâmetros (buildScenarioAlerts)
+ */
+function evaluateSetupRiskFlags(params: {
+  plan: PropPlan;
+  contracts: number;
+  opsPerDay: number;
+  ptsPerDayTarget: number;
+  ptsPerOpTarget: number;
+  ptsPerOpStop: number;
+  dailyStop: number;
+  dailyCostRt: number;
+  totalPeriodCost: number;
+  asset: AssetCode;
+  partialEnabled: boolean;
+}) {
+  const {
+    plan,
+    contracts,
+    opsPerDay,
+    ptsPerDayTarget,
+    ptsPerOpTarget,
+    ptsPerOpStop,
+    dailyStop,
+    dailyCostRt,
+    totalPeriodCost,
+    asset,
+    partialEnabled,
+  } = params;
+
+  const ptsRange = getHealthyPtsCeiling(asset);
+  const { minContracts: idealMinContracts, maxContracts: idealMaxContracts } =
+    computeIdealContractRangeForTarget(plan.target, plan.maxContracts);
+  const maxC = Math.max(1, plan.maxContracts || 1);
+  const contractsPctOfMax = (contracts / maxC) * 100;
+  const compactContractsPct =
+    contractsPctOfMax < 10 ? fmtPctLabel(contractsPctOfMax, 1) : fmtPctLabel(contractsPctOfMax, 0);
+  const idealRangeLabel =
+    idealMinContracts === idealMaxContracts
+      ? `${idealMaxContracts} ct`
+      : `${idealMinContracts}–${idealMaxContracts} ct`;
+  const contractsOverIdealPct =
+    idealMaxContracts > 0
+      ? Math.round(((contracts - idealMaxContracts) / idealMaxContracts) * 100)
+      : 0;
+
+  const hasActivePartial = Boolean(partialEnabled) && contracts >= 2;
+  const isStopTooShort = ptsPerOpStop <= ptsRange.minHeavy + 1e-9;
+  const isStopBelowIdeal = !isStopTooShort && ptsPerOpStop < ptsRange.minIdeal - 1e-9;
+  const isDayPtsHeavy = ptsPerDayTarget > ptsRange.dayHeavy + 1e-9;
+  const isDayPtsAttention = !isDayPtsHeavy && ptsPerDayTarget > ptsRange.dayAttention + 1e-9;
+  const isTargetAtOrAboveHeavy = ptsPerOpTarget >= ptsRange.targetHeavyNoPartial - 1e-9;
+  const isTargetHeavyNoPartial = !hasActivePartial && isTargetAtOrAboveHeavy;
+  const isTargetLongAttention =
+    !isTargetHeavyNoPartial && ptsPerOpTarget > ptsRange.targetAttention + 1e-9;
+  const isRealisticPts = !isDayPtsHeavy && !isStopTooShort && !isTargetHeavyNoPartial;
+
+  const isLowContracts = contracts <= idealMaxContracts;
+  const isHeavyContracts = contracts > idealMaxContracts * 2 && contractsPctOfMax > 35;
+  const isAboveIdeal50 = !isHeavyContracts && contracts >= idealMaxContracts * 1.5 - 1e-9;
+  const isAboveIdealRange = !isHeavyContracts && contracts > idealMaxContracts;
+
+  const isLowOps = opsPerDay >= 2 && opsPerDay <= 4;
+  const isSingleOp = opsPerDay === 1;
+  const isHighOpsAttention = opsPerDay >= 5 && opsPerDay <= 6;
+  const isExcessiveOps = opsPerDay > 6;
+
+  const feePctOfTarget = plan.target > 0 ? (totalPeriodCost / plan.target) * 100 : 0;
+  const isHeavyFees = feePctOfTarget > 40;
+  const isAttentionFees = !isHeavyFees && feePctOfTarget > 25;
+  const feesExceedStop = dailyStop - dailyCostRt <= 0;
+
+  return {
+    ptsRange,
+    idealMinContracts,
+    idealMaxContracts,
+    idealRangeLabel,
+    contractsPctOfMax,
+    compactContractsPct,
+    contractsOverIdealPct,
+    hasActivePartial,
+    isStopTooShort,
+    isStopBelowIdeal,
+    isDayPtsHeavy,
+    isDayPtsAttention,
+    isTargetAtOrAboveHeavy,
+    isTargetHeavyNoPartial,
+    isTargetLongAttention,
+    isRealisticPts,
+    isLowContracts,
+    isHeavyContracts,
+    isAboveIdeal50,
+    isAboveIdealRange,
+    isLowOps,
+    isSingleOp,
+    isHighOpsAttention,
+    isExcessiveOps,
+    feePctOfTarget,
+    isHeavyFees,
+    isAttentionFees,
+    feesExceedStop,
+  };
+}
+
 export function buildSetupForConfig(
   plan: PropPlan,
   contracts: number,
@@ -253,6 +437,7 @@ export function buildSetupForConfig(
   asset: AssetCode,
   pointValue: number,
   costPerContractRt: number,
+  partialEnabled = false,
 ): HealthySetup {
   const safeContracts = Math.max(1, Math.min(plan.maxContracts || 1, Math.round(contracts)));
   const safeOps = Math.max(1, Math.round(opsPerDay));
@@ -269,79 +454,60 @@ export function buildSetupForConfig(
   const folegoDays = dailyStop > 0 ? plan.drawdown / dailyStop : 0;
   const withinFirmDailyStop = plan.dailyStop ? dailyStop <= plan.dailyStop + 0.01 : true;
 
-  const { minHeavy, minIdeal, ideal, max } = getHealthyPtsCeiling(asset);
-  const isStopTooShort = ptsPerOpStop <= minHeavy + 1e-9;
-  const isStopBelowIdeal = !isStopTooShort && ptsPerOpStop < minIdeal - 1e-9;
-  const isRealisticPts = ptsPerOpStop <= max + 1e-9;
-  const isIdealPts = ptsPerOpStop <= ideal + 1e-9;
-  const { maxContracts: idealMaxContracts } = computeIdealContractRangeForTarget(
-    plan.target,
-    plan.maxContracts,
-  );
-  const contractsPctOfMax = plan.maxContracts > 0 ? (safeContracts / plan.maxContracts) * 100 : 100;
-  const contractsOverIdealPct =
-    idealMaxContracts > 0 ? Math.round(((safeContracts - idealMaxContracts) / idealMaxContracts) * 100) : 0;
-  const isLowContracts = safeContracts <= idealMaxContracts || contractsPctOfMax <= 25;
-  const isLowOps = safeOps >= 2 && safeOps <= 4;
-  const isSingleOp = safeOps === 1;
-  const isHighOpsAttention = safeOps >= 5 && safeOps <= 6;
-  const isExcessiveOps = safeOps > 6;
-  const isHeavyContracts = safeContracts > idealMaxContracts * 2 && contractsPctOfMax > 35;
-  const isAboveIdeal50 = !isHeavyContracts && safeContracts >= idealMaxContracts * 1.5 - 1e-9;
-  const isModerateContracts =
-    !isHeavyContracts &&
-    (isAboveIdeal50 || (safeContracts > Math.max(idealMaxContracts, 3) && contractsPctOfMax > 25));
-  const feePctOfTarget = plan.target > 0 ? (totalPeriodCost / plan.target) * 100 : 0;
-  const isHeavyFees = feePctOfTarget > 40;
-  const isAttentionFees = !isHeavyFees && feePctOfTarget > 25;
+  const flags = evaluateSetupRiskFlags({
+    plan,
+    contracts: safeContracts,
+    opsPerDay: safeOps,
+    ptsPerDayTarget,
+    ptsPerOpTarget,
+    ptsPerOpStop,
+    dailyStop,
+    dailyCostRt,
+    totalPeriodCost,
+    asset,
+    partialEnabled,
+  });
 
-  let healthLabel: HealthySetup['healthLabel'] = 'Sadio';
-  if (
-    !withinFirmDailyStop ||
-    ddRiskPctPerDay > 15 ||
-    !isRealisticPts ||
-    isStopTooShort ||
-    isHeavyContracts ||
-    isExcessiveOps ||
-    isHeavyFees
-  ) {
-    healthLabel = 'Pesado';
-  } else if (
-    ddRiskPctPerDay > 8 ||
-    !isIdealPts ||
-    isStopBelowIdeal ||
-    isModerateContracts ||
-    isSingleOp ||
-    isHighOpsAttention ||
-    isAttentionFees
-  ) {
-    healthLabel = 'Atenção';
-  }
+  const dayHeavyLabel = asset === 'WIN' ? '1.000 pts' : '20 pts';
+  const dayAttentionLabel = asset === 'WIN' ? '750 pts' : '15 pts';
+  const targetAttentionLabel = asset === 'WIN' ? '200 pts' : '4 pts';
+  const targetHeavyLabel = asset === 'WIN' ? '300 pts' : '6 pts';
 
-  // Operational scenario classification (compares contract/ops setups within the same plan)
   const heavyReasons: string[] = [];
   if (!withinFirmDailyStop) heavyReasons.push('Estoura stop da mesa');
   if (ddRiskPctPerDay > 15) heavyReasons.push('DD/dia > 15%');
-  if (isStopTooShort) heavyReasons.push('Stop curto (ruído)');
-  if (!isRealisticPts) heavyReasons.push('Stop muito largo');
-  if (isExcessiveOps) heavyReasons.push(`Acima de 6 op/d`);
-  if (isHeavyFees) heavyReasons.push(`Taxas ${Math.round(feePctOfTarget)}% da meta`);
-  if (isHeavyContracts) heavyReasons.push(`Mão pesada (${Math.round(contractsPctOfMax)}% mesa)`);
+  if (flags.isTargetHeavyNoPartial) heavyReasons.push(`Alvo ≥ ${targetHeavyLabel} s/ parcial`);
+  if (flags.isDayPtsHeavy) heavyReasons.push(`Pts/dia > ${dayHeavyLabel}`);
+  if (flags.isStopTooShort) heavyReasons.push('Stop curto (ruído)');
+  if (flags.isExcessiveOps) heavyReasons.push('Acima de 6 op/d');
+  if (flags.isHeavyFees) heavyReasons.push(`Taxas ${Math.round(flags.feePctOfTarget)}% da meta`);
+  if (flags.isHeavyContracts) {
+    heavyReasons.push(`Mão pesada (${Math.round(flags.contractsPctOfMax)}% mesa)`);
+  }
 
   const attentionReasons: string[] = [];
-  if (isSingleOp) attentionReasons.push('1 op/d · tiro único');
-  if (isHighOpsAttention) attentionReasons.push(`${safeOps} op/d · exige atenção`);
-  if (isAboveIdeal50) {
-    attentionReasons.push(`+${contractsOverIdealPct}% acima do ideal`);
-  } else if (isModerateContracts && !isHeavyContracts) {
-    attentionReasons.push(`Mão alta (${Math.round(contractsPctOfMax)}% mesa)`);
+  if (flags.isTargetLongAttention) {
+    attentionReasons.push(
+      flags.isTargetAtOrAboveHeavy
+        ? `Alvo ≥ ${targetHeavyLabel} (exige parcial)`
+        : `Alvo > ${targetAttentionLabel} (paga payoff)`,
+    );
   }
-  if (isStopBelowIdeal) attentionReasons.push('Stop apertado');
-  if (!isIdealPts && isRealisticPts) attentionReasons.push('Stop largo');
-  if (isAttentionFees) attentionReasons.push(`Taxas ${Math.round(feePctOfTarget)}% da meta`);
+  if (flags.isDayPtsAttention) attentionReasons.push(`Pts/dia > ${dayAttentionLabel}`);
+  if (flags.isSingleOp) attentionReasons.push('1 op/d · tiro único');
+  if (flags.isHighOpsAttention) attentionReasons.push(`${safeOps} op/d · exige atenção`);
+  if (flags.isAboveIdeal50) {
+    attentionReasons.push(`+${flags.contractsOverIdealPct}% acima do ideal`);
+  } else if (flags.isAboveIdealRange) {
+    attentionReasons.push(`Acima da faixa ideal (${flags.idealRangeLabel})`);
+  }
+  if (flags.isStopBelowIdeal) attentionReasons.push('Stop apertado');
+  if (flags.isAttentionFees) {
+    attentionReasons.push(`Taxas ${Math.round(flags.feePctOfTarget)}% da meta`);
+  }
 
   let scenarioLabel: HealthySetup['scenarioLabel'] = 'Sadio';
-  let scenarioReason = ddRiskPctPerDay > 8 ? 'Equilibrado (DD/d elevado)' : 'Equilibrado';
+  let scenarioReason = 'Equilibrado';
   if (heavyReasons.length > 0) {
     scenarioLabel = 'Pesado';
     scenarioReason = heavyReasons.slice(0, 2).join(' · ');
@@ -363,10 +529,10 @@ export function buildSetupForConfig(
     ddRiskPctPerDay,
     folegoDays,
     withinFirmDailyStop,
-    isRealisticPts,
-    isLowContracts,
-    isLowOps,
-    healthLabel,
+    isRealisticPts: flags.isRealisticPts,
+    isLowContracts: flags.isLowContracts,
+    isLowOps: flags.isLowOps,
+    healthLabel: scenarioLabel,
     scenarioLabel,
     scenarioReason,
   };
@@ -425,61 +591,70 @@ export function findRecommendedHealthySetup(
   asset: AssetCode,
   pointValue: number,
   costPerContractRt: number,
+  partialEnabled = false,
 ): HealthySetup {
-  const { minIdeal, ideal } = getHealthyPtsCeiling(asset);
+  const { minIdeal, ideal, dayAttention, targetAttention } = getHealthyPtsCeiling(asset);
   const { minContracts, maxContracts } = computeIdealContractRangeForTarget(
     plan.target,
     plan.maxContracts,
   );
-  const maxOpsSearch = 20;
-  // Prioritize 2-4 op/d (Sadio) before 1 op/d or 5-6 op/d (Atenção) and 7+ op/d (Pesado).
-  const opsPriorityOrder = [
-    2, 3, 4,
-    1,
-    5, 6,
-    ...Array.from({ length: maxOpsSearch - 6 }, (_, idx) => idx + 7),
-  ];
 
+  let stopOnlyFallback: { contracts: number; ops: number } | null = null;
   let fallbackOps: number | null = null;
-  let bestUnderIdeal: HealthySetup | null = null;
+  let bestUnderIdeal: { contracts: number; ops: number; ptsPerOpStop: number } | null = null;
 
-  for (const ops of opsPriorityOrder) {
+  for (let i = 0; i < OPS_PRIORITY_ORDER.length; i += 1) {
+    const ops = OPS_PRIORITY_ORDER[i];
     for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
-      const candidate = buildSetupForConfig(
-        plan,
-        contracts,
-        ops,
-        dailyTarget,
-        dailyStop,
-        effectiveDays,
-        asset,
-        pointValue,
-        costPerContractRt,
-      );
-      if (candidate.ptsPerOpStop >= minIdeal - 1e-9 && candidate.ptsPerOpStop <= ideal + 1e-9) {
-        return candidate;
+      const denom = contracts * pointValue;
+      const dailyCostRt = contracts * ops * costPerContractRt;
+      const ptsPerDayTarget = (dailyTarget + dailyCostRt) / denom;
+      const ptsPerOpTarget = ptsPerDayTarget / ops;
+      const ptsPerOpStop = Math.max(0, dailyStop - dailyCostRt) / (denom * ops);
+
+      if (ptsPerOpStop >= minIdeal - 1e-9 && ptsPerOpStop <= ideal + 1e-9) {
+        if (
+          ptsPerOpTarget <= targetAttention + 1e-9 &&
+          ptsPerDayTarget <= dayAttention + 1e-9
+        ) {
+          return buildSetupForConfig(
+            plan,
+            contracts,
+            ops,
+            dailyTarget,
+            dailyStop,
+            effectiveDays,
+            asset,
+            pointValue,
+            costPerContractRt,
+            partialEnabled,
+          );
+        }
+        if (!stopOnlyFallback) {
+          stopOnlyFallback = { contracts, ops };
+        }
       }
-      if (candidate.ptsPerOpStop <= ideal + 1e-9 && (fallbackOps === null || fallbackOps === ops)) {
+      if (ptsPerOpStop <= ideal + 1e-9 && (fallbackOps === null || fallbackOps === ops)) {
         fallbackOps = ops;
-        if (!bestUnderIdeal || candidate.ptsPerOpStop > bestUnderIdeal.ptsPerOpStop + 1e-9) {
-          bestUnderIdeal = candidate;
+        if (!bestUnderIdeal || ptsPerOpStop > bestUnderIdeal.ptsPerOpStop + 1e-9) {
+          bestUnderIdeal = { contracts, ops, ptsPerOpStop };
         }
       }
     }
   }
 
-  if (bestUnderIdeal) return bestUnderIdeal;
-
+  const chosen = stopOnlyFallback ?? bestUnderIdeal ?? { contracts: maxContracts, ops: MAX_OPS_SEARCH };
   return buildSetupForConfig(
     plan,
-    maxContracts,
-    maxOpsSearch,
+    chosen.contracts,
+    chosen.ops,
     dailyTarget,
     dailyStop,
     effectiveDays,
     asset,
     pointValue,
     costPerContractRt,
+    partialEnabled,
   );
 }
 
@@ -515,8 +690,11 @@ function computeEasterSundayUtc(year: number): Date {
 }
 
 export function getBrazilianB3Holidays(year: number): Map<string, string> {
+  const cached = B3_HOLIDAY_CACHE.get(year);
+  if (cached) return cached;
+
   const easter = computeEasterSundayUtc(year);
-  return new Map<string, string>([
+  const map = new Map<string, string>([
     [`${year}-01-01`, 'Confraternização Universal'],
     [formatUtcIso(addUtcDays(easter, -48)), 'Carnaval (segunda)'],
     [formatUtcIso(addUtcDays(easter, -47)), 'Carnaval (terça)'],
@@ -533,6 +711,8 @@ export function getBrazilianB3Holidays(year: number): Map<string, string> {
     [`${year}-12-25`, 'Natal'],
     [`${year}-12-31`, 'Sem pregão B3 (31/12)'],
   ]);
+  B3_HOLIDAY_CACHE.set(year, map);
+  return map;
 }
 
 export function computeApprovalBusinessDays(
@@ -544,35 +724,28 @@ export function computeApprovalBusinessDays(
     ? startDateIso.slice(0, 10)
     : new Date().toISOString().slice(0, 10);
 
-  const startDate = new Date(`${cleanIso}T00:00:00Z`);
-  const holidayCache = new Map<number, Map<string, string>>();
-  const getYearMap = (y: number) => {
-    let cached = holidayCache.get(y);
-    if (!cached) {
-      cached = getBrazilianB3Holidays(y);
-      holidayCache.set(y, cached);
-    }
-    return cached;
-  };
-
+  const cursor = new Date(`${cleanIso}T00:00:00Z`);
   let weekdaysTotal = 0;
   const holidays: ApprovalHoliday[] = [];
-  let lastDate = startDate;
+  let endIso = cleanIso;
 
   for (let offset = 0; offset < safeDays; offset += 1) {
-    const current = addUtcDays(startDate, offset);
-    lastDate = current;
-    const dow = current.getUTCDay();
-    if (dow === 0 || dow === 6) continue;
-    weekdaysTotal += 1;
-    const iso = formatUtcIso(current);
-    const holidayName = getYearMap(current.getUTCFullYear()).get(iso);
-    if (holidayName) holidays.push({ iso, name: holidayName });
+    if (offset > 0) cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const dow = cursor.getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      weekdaysTotal += 1;
+      const iso = formatUtcIso(cursor);
+      const holidayName = getBrazilianB3Holidays(cursor.getUTCFullYear()).get(iso);
+      if (holidayName) holidays.push({ iso, name: holidayName });
+      if (offset === safeDays - 1) endIso = iso;
+    } else if (offset === safeDays - 1) {
+      endIso = formatUtcIso(cursor);
+    }
   }
 
   return {
     startDate: cleanIso,
-    endDate: formatUtcIso(lastDate),
+    endDate: endIso,
     calendarDays: safeDays,
     weekdaysTotal,
     businessDays: Math.max(1, weekdaysTotal - holidays.length),
@@ -601,10 +774,20 @@ export function computePartialExitPlan(
 ): PartialExitPlan {
   const totalContracts = Math.max(1, setup.contracts);
   const available = totalContracts >= 2;
+  const tick = asset === 'WIN' ? 5 : 0.5;
+  const defaultPartialPts = getDefaultPartialPts(asset);
+  let autoPartialPts = defaultPartialPts;
+  if (setup.ptsPerOpTarget > 0 && defaultPartialPts >= setup.ptsPerOpTarget - 1e-6) {
+    const stepped = Math.floor((setup.ptsPerOpTarget - tick) / tick) * tick;
+    autoPartialPts =
+      stepped >= tick
+        ? stepped
+        : Math.max(0.1, Number((setup.ptsPerOpTarget * 0.7).toFixed(asset === 'WIN' ? 0 : 1)));
+  }
   const partialPts =
     profile.partialTargetPts !== null && profile.partialTargetPts > 0
       ? profile.partialTargetPts
-      : getDefaultPartialPts(asset);
+      : autoPartialPts;
 
   const grossDailyPerOp = (setup.dailyTarget + setup.dailyCostRt) / Math.max(1, setup.opsPerDay);
   const fullStopCash = setup.dailyStop / Math.max(1, setup.opsPerDay);
@@ -820,6 +1003,7 @@ export function evaluatePlan(
     effectiveAsset,
     pointValue,
     costPerContractRt,
+    Boolean(profile.partialEnabled),
   );
 
   const activeSetup =
@@ -834,6 +1018,7 @@ export function evaluatePlan(
           effectiveAsset,
           pointValue,
           costPerContractRt,
+          Boolean(profile.partialEnabled),
         )
       : setup;
 
@@ -1168,7 +1353,10 @@ export function computeRecommendedLeverageRange(
   };
 }
 
-export function buildScenarioMatrix(metrics: PlanMetrics): HealthySetup[] {
+export function buildScenarioMatrix(
+  metrics: PlanMetrics,
+  partialEnabled = false,
+): HealthySetup[] {
   const { plan, setup, exactDailyTarget, exactDailyStop, effectiveDays, effectiveAsset, pointValue, costPerContractRt } =
     metrics;
   const maxC = Math.max(1, plan.maxContracts || 1);
@@ -1195,7 +1383,7 @@ export function buildScenarioMatrix(metrics: PlanMetrics): HealthySetup[] {
     candidates.push({ contracts: ct, ops: info.ops });
   }
 
-  // 2. Under-leveraged contrast at the ideal ops/day (shows why too few contracts widens the stop)
+  // 2. Under-leveraged contrast at the ideal ops/day (shows why too few contracts increases pts/day and target length)
   if (setup.contracts >= 2) {
     const lowCt = Math.max(1, Math.floor(setup.contracts * 0.5));
     if (lowCt < setup.contracts) {
@@ -1232,12 +1420,17 @@ export function buildScenarioMatrix(metrics: PlanMetrics): HealthySetup[] {
         effectiveAsset,
         pointValue,
         costPerContractRt,
+        partialEnabled,
       ),
     );
   }
 
-  // Order smoothly from fewest contracts (top) to firm limit (bottom)
-  rows.sort((a, b) => a.contracts - b.contracts || b.opsPerDay - a.opsPerDay);
+  // Order smoothly from fewest contracts (top) to firm limit (bottom), keeping the risk gradient contiguous
+  rows.sort(
+    (a, b) =>
+      a.contracts - b.contracts ||
+      (a.contracts >= setup.contracts ? a.opsPerDay - b.opsPerDay : b.opsPerDay - a.opsPerDay),
+  );
   return rows;
 }
 
@@ -1306,15 +1499,22 @@ export function buildProjectionCurve(
 }
 
 export function pickBestRecommendation(all: PlanMetrics[]): PlanMetrics | null {
-  const eligible = all.filter((m) => m.plan.fee !== null && m.plan.fee !== undefined && m.isViable);
-  if (eligible.length === 0) return all[0] ?? null;
-  return [...eligible].sort((a, b) => b.mesaLabScore - a.mesaLabScore)[0];
+  let best: PlanMetrics | null = null;
+  for (let i = 0; i < all.length; i += 1) {
+    const m = all[i];
+    if (m.plan.fee === null || m.plan.fee === undefined || !m.isViable) continue;
+    if (!best || m.mesaLabScore > best.mesaLabScore) {
+      best = m;
+    }
+  }
+  return best ?? all[0] ?? null;
 }
 
 export function selectIdealAndClosestByFee(
   all: PlanMetrics[],
   range: Pick<LeverageRangeRecommendation, 'minDrawdown' | 'maxDrawdown'>,
   closestCount = 2,
+  preferredDefaultPlanId?: string | null,
 ): IdealPlusClosestResult {
   if (all.length === 0) {
     return { ideal: null, closestByFee: [], combined: [], idealIsInRange: false };
@@ -1327,7 +1527,18 @@ export function selectIdealAndClosestByFee(
     m.totalFee !== null && m.totalFee !== undefined ? m.totalFee : m.plan.fee ?? null;
   const inRangePriced = inRange.filter((m) => getTotalFee(m) !== null);
   const idealPool = inRangePriced.length > 0 ? inRangePriced : inRange.length > 0 ? inRange : all;
-  const ideal = pickBestRecommendation(idealPool);
+
+  const preferredIdeal = preferredDefaultPlanId
+    ? all.find((m) => m.plan.id === preferredDefaultPlanId) ??
+      all.find(
+        (m) =>
+          /\blvl\b/i.test(m.plan.firm) &&
+          /\bapex\b/i.test(m.plan.name) &&
+          (m.plan.maxDays === 60 || /60\s*d/i.test(m.plan.name)),
+      )
+    : undefined;
+
+  const ideal = preferredIdeal ?? pickBestRecommendation(idealPool);
   if (!ideal) {
     return { ideal: null, closestByFee: [], combined: [], idealIsInRange: false };
   }
@@ -1385,17 +1596,21 @@ export function buildOperationalManagementPlan(
   const opsPerDay = Math.max(1, activeSetup.opsPerDay);
 
   const buildHandMetrics = (contracts: number): { scenario: FullHandScenario; setup: HealthySetup } => {
-    const setup = buildSetupForConfig(
-      plan,
-      contracts,
-      opsPerDay,
-      exactDailyTarget,
-      exactDailyStop,
-      effectiveDays,
-      effectiveAsset,
-      pointValue,
-      costPerContractRt,
-    );
+    const setup =
+      contracts === activeSetup.contracts && opsPerDay === activeSetup.opsPerDay
+        ? activeSetup
+        : buildSetupForConfig(
+            plan,
+            contracts,
+            opsPerDay,
+            exactDailyTarget,
+            exactDailyStop,
+            effectiveDays,
+            effectiveAsset,
+            pointValue,
+            costPerContractRt,
+            Boolean(profile.partialEnabled),
+          );
     const dailyCostRt = contracts * opsPerDay * costPerContractRt;
     const costPerOpRt = contracts * costPerContractRt;
     const dailyGainGross = exactDailyTarget + dailyCostRt;
@@ -1444,15 +1659,7 @@ export function buildOperationalManagementPlan(
       : buildHandMetrics(contractsWithPartial);
   const withPartialBase = withPartialResult.scenario;
 
-  const setupForPartial: HealthySetup = {
-    ...withPartialResult.setup,
-    dailyTarget: withPartialBase.dailyGainGross,
-    dailyStop: withPartialBase.dailyLossGross,
-    ptsPerOpTarget: withPartialBase.ptsPerOpTarget,
-    ptsPerOpStop: withPartialBase.ptsPerOpStop,
-  };
-
-  const partialPlan = computePartialExitPlan(setupForPartial, effectiveAsset, pointValue, {
+  const partialPlan = computePartialExitPlan(withPartialResult.setup, effectiveAsset, pointValue, {
     ...profile,
     partialEnabled: true,
   });
@@ -1488,6 +1695,316 @@ export function buildOperationalManagementPlan(
 }
 
 /**
+ * Builds the unified "Checklist de saúde do plano" aligned 1-to-1 with every rule
+ * in "Cenários: poucos contratos vs. limite da mesa" and "Tabela de gestão por operação".
+ * On the ideal setup of any healthy plan, every item evaluates to 'ok'.
+ */
+export function buildPlanHealthChecklist(
+  metrics: PlanMetrics,
+  profile: TraderProfile,
+): PlanHealthChecklistItem[] {
+  const { plan, activeSetup: active, effectiveAsset } = metrics;
+  const flags = evaluateSetupRiskFlags({
+    plan,
+    contracts: active.contracts,
+    opsPerDay: active.opsPerDay,
+    ptsPerDayTarget: active.ptsPerDayTarget,
+    ptsPerOpTarget: active.ptsPerOpTarget,
+    ptsPerOpStop: active.ptsPerOpStop,
+    dailyStop: active.dailyStop,
+    dailyCostRt: active.dailyCostRt,
+    totalPeriodCost: active.totalPeriodCost,
+    asset: effectiveAsset,
+    partialEnabled: Boolean(profile.partialEnabled),
+  });
+  const { ptsRange } = flags;
+
+  const isViable = metrics.isViable && profile.winRatePct > metrics.breakevenWinRatePct;
+  const expectancyStatus: PlanHealthChecklistStatus = isViable ? 'ok' : 'heavy';
+
+  const dailyRiskStatus: PlanHealthChecklistStatus =
+    !isViable || active.ddRiskPctPerDay > 15 + 1e-9 ? 'heavy' : 'ok';
+
+  const contractsStatus: PlanHealthChecklistStatus = flags.isHeavyContracts
+    ? 'heavy'
+    : flags.isAboveIdealRange
+      ? 'attention'
+      : 'ok';
+  const contractsDetail = flags.isHeavyContracts
+    ? `${active.contracts} ct (${flags.compactContractsPct} da mesa · mão pesada acima de 2× o ideal)`
+    : flags.isAboveIdeal50
+      ? `${active.contracts} ct (+${flags.contractsOverIdealPct}% acima do teto ideal de ${flags.idealMaxContracts} ct · ${flags.compactContractsPct} da mesa)`
+      : flags.isAboveIdealRange
+        ? `${active.contracts} ct (+${flags.contractsOverIdealPct}% acima da faixa ideal ${flags.idealRangeLabel} · ${flags.compactContractsPct} da mesa)`
+        : `${active.contracts} ct (${flags.compactContractsPct} da mesa · faixa ideal ${flags.idealRangeLabel})`;
+
+  const opsStatus: PlanHealthChecklistStatus = flags.isExcessiveOps
+    ? 'heavy'
+    : flags.isSingleOp || flags.isHighOpsAttention
+      ? 'attention'
+      : 'ok';
+  const opsDetail = flags.isExcessiveOps
+    ? `${active.opsPerDay} operações/dia — acima de 6 op/d (risco de overtrading e excesso de taxas)`
+    : flags.isSingleOp
+      ? '1 operação/dia — tiro único concentra toda a meta e o stop em uma entrada'
+      : flags.isHighOpsAttention
+        ? `${active.opsPerDay} operações/dia — exige atenção redobrada (equilibrado: 2 a 4 op/d)`
+        : `${active.opsPerDay} operações/dia (faixa equilibrada: 2 a 4 op/d)`;
+
+  const targetStatus: PlanHealthChecklistStatus =
+    !isViable || flags.isTargetHeavyNoPartial || flags.isDayPtsHeavy
+      ? 'heavy'
+      : flags.isTargetLongAttention || flags.isDayPtsAttention
+        ? 'attention'
+        : 'ok';
+  const targetSuffix = flags.isTargetHeavyNoPartial
+    ? ' · alvo longo sem parcial'
+    : flags.isTargetAtOrAboveHeavy && flags.hasActivePartial
+      ? ' · exige parcial disciplinada'
+      : flags.isTargetLongAttention
+        ? ' · já pagou o payoff'
+        : '';
+  const targetDetail = !isViable
+    ? 'Ajuste assertividade/payoff para calcular alvo e meta de pontos'
+    : `Alvo +${fmtPtsLabel(active.ptsPerOpTarget, effectiveAsset)}/op (até +${fmtPtsLabel(ptsRange.targetAttention, effectiveAsset)}) · ${fmtPtsLabel(active.ptsPerDayTarget, effectiveAsset)}/dia (até ${fmtPtsLabel(ptsRange.dayAttention, effectiveAsset)})${targetSuffix}`;
+
+  const stopStatus: PlanHealthChecklistStatus =
+    !isViable || flags.feesExceedStop || flags.isStopTooShort
+      ? 'heavy'
+      : flags.isStopBelowIdeal
+        ? 'attention'
+        : 'ok';
+  const stopDetail = !isViable
+    ? 'Aguardando expectativa matemática positiva'
+    : flags.feesExceedStop
+      ? `Taxas diárias (${fmtBrlLabel(active.dailyCostRt)}) superam o stop líquido (${fmtBrlLabel(active.dailyStop)})`
+      : `Stop -${fmtPtsLabel(active.ptsPerOpStop, effectiveAsset)}/op (saudável ≥ -${fmtPtsLabel(ptsRange.minIdeal, effectiveAsset)}; ≤ -${fmtPtsLabel(ptsRange.minHeavy, effectiveAsset)} sofre ruído)`;
+
+  const feesStatus: PlanHealthChecklistStatus = flags.isHeavyFees
+    ? 'heavy'
+    : flags.isAttentionFees
+      ? 'attention'
+      : 'ok';
+  const feesDetail = `${fmtBrlLabel(active.totalPeriodCost)} no período (${fmtPctLabel(flags.feePctOfTarget, 1)} da meta · saudável ≤ 25%)`;
+
+  const firmStructureStatus: PlanHealthChecklistStatus =
+    plan.ddType === 'Trailing Intradiário' || !active.withinFirmDailyStop
+      ? 'heavy'
+      : plan.ddType === 'A Confirmar'
+        ? 'attention'
+        : 'ok';
+  const dailyStopPart =
+    !active.withinFirmDailyStop && plan.dailyStop
+      ? `estoura stop diário da mesa (${fmtBrlLabel(active.dailyStop)} vs ${fmtBrlLabel(plan.dailyStop)})`
+      : plan.dailyStop
+        ? `stop diário ${fmtBrlLabel(active.dailyStop)} dentro do limite (${fmtBrlLabel(plan.dailyStop)})`
+        : 'sem stop diário restritivo informado';
+  const firmStructureDetail = `${plan.ddType} · ${dailyStopPart}`;
+
+  return [
+    {
+      id: 'expectancy',
+      label: 'Expectativa matemática positiva',
+      status: expectancyStatus,
+      detail: `Acerto ${fmtPctLabel(profile.winRatePct, 0)} vs equilíbrio ${fmtPctLabel(metrics.breakevenWinRatePct, 1)} (payoff ${profile.payoff.toFixed(2).replace('.', ',')}:1)`,
+    },
+    {
+      id: 'daily_risk',
+      label: 'Risco diário e fôlego no drawdown',
+      status: dailyRiskStatus,
+      detail: !isViable
+        ? 'Inviável com expectativa negativa ou zero'
+        : `${fmtPctLabel(active.ddRiskPctPerDay, 1)} do DD/dia (saudável ≤ 15%) · fôlego de ${active.folegoDays.toFixed(1).replace('.', ',')} dias de stop`,
+    },
+    {
+      id: 'contracts',
+      label: 'Mão calibrada ao plano (contratos)',
+      status: contractsStatus,
+      detail: contractsDetail,
+    },
+    {
+      id: 'ops_per_day',
+      label: 'Frequência operacional (ops/dia)',
+      status: opsStatus,
+      detail: opsDetail,
+    },
+    {
+      id: 'target_and_daily_pts',
+      label: 'Alvo por operação e meta diária de pontos',
+      status: targetStatus,
+      detail: targetDetail,
+    },
+    {
+      id: 'stop_per_op',
+      label: 'Stop por operação (sem ruído)',
+      status: stopStatus,
+      detail: stopDetail,
+    },
+    {
+      id: 'fees',
+      label: 'Custos operacionais (taxas no período)',
+      status: feesStatus,
+      detail: feesDetail,
+    },
+    {
+      id: 'firm_structure',
+      label: 'Regras da mesa (drawdown e stop diário)',
+      status: firmStructureStatus,
+      detail: firmStructureDetail,
+    },
+  ];
+}
+
+/**
+ * Builds actionable alerts for the Parâmetros panel using the exact same
+ * evaluateSetupRiskFlags thresholds as Cenários and Checklist de saúde.
+ */
+export function buildScenarioAlerts(
+  metrics: PlanMetrics,
+  profile: TraderProfile,
+): ScenarioAlertItem[] {
+  const isViable = metrics.isViable && profile.winRatePct > metrics.breakevenWinRatePct;
+  if (!isViable) return [];
+
+  const { plan, activeSetup: active, effectiveAsset } = metrics;
+  const flags = evaluateSetupRiskFlags({
+    plan,
+    contracts: active.contracts,
+    opsPerDay: active.opsPerDay,
+    ptsPerDayTarget: active.ptsPerDayTarget,
+    ptsPerOpTarget: active.ptsPerOpTarget,
+    ptsPerOpStop: active.ptsPerOpStop,
+    dailyStop: active.dailyStop,
+    dailyCostRt: active.dailyCostRt,
+    totalPeriodCost: active.totalPeriodCost,
+    asset: effectiveAsset,
+    partialEnabled: Boolean(profile.partialEnabled),
+  });
+  const { ptsRange } = flags;
+  const alerts: ScenarioAlertItem[] = [];
+
+  if (!active.withinFirmDailyStop && plan.dailyStop) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `O stop diário necessário (${fmtBrlLabel(active.dailyStop)}) ultrapassa o stop diário da mesa (${fmtBrlLabel(plan.dailyStop)}) — aumente o prazo ou melhore acerto/payoff.`,
+    });
+  }
+
+  if (active.ddRiskPctPerDay > 15 + 1e-9) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `Risco diário de ${fmtPctLabel(active.ddRiskPctPerDay, 1)} do drawdown ultrapassa o teto saudável de 15%/dia (fôlego de apenas ${active.folegoDays.toFixed(1).replace('.', ',')} dias de stop).`,
+    });
+  }
+
+  if (flags.isExcessiveOps) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `${active.opsPerDay} operações/dia ultrapassa o limite de atenção (até 6 op/d), elevando o risco de overtrading e os custos.`,
+    });
+  } else if (flags.isSingleOp) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: 'Buscar a meta do dia em 1 única operação é possível, mas concentra todo o ganho e o stop diário em uma única entrada.',
+    });
+  } else if (flags.isHighOpsAttention) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Operar ${active.opsPerDay}x por dia aumenta exposição, cansaço e taxas — até 6 operações/dia demanda atenção redobrada.`,
+    });
+  }
+
+  if (flags.isTargetHeavyNoPartial) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `Alvo de +${fmtPtsLabel(active.ptsPerOpTarget, effectiveAsset)} por operação sem parcial é perigoso (≥ ${fmtPtsLabel(ptsRange.targetHeavyNoPartial, effectiveAsset)}) — ative a saída parcial ou aumente a mão/operações para não devolver movimento longo.`,
+    });
+  } else if (flags.isTargetAtOrAboveHeavy) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Alvo de +${fmtPtsLabel(active.ptsPerOpTarget, effectiveAsset)} por operação é longo (≥ ${fmtPtsLabel(ptsRange.targetHeavyNoPartial, effectiveAsset)}) — depende da execução disciplinada da parcial para proteger o resultado.`,
+    });
+  } else if (flags.isTargetLongAttention) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Alvo de +${fmtPtsLabel(active.ptsPerOpTarget, effectiveAsset)} por operação demanda atenção (acima de ${fmtPtsLabel(ptsRange.targetAttention, effectiveAsset)} e abaixo de ${fmtPtsLabel(ptsRange.targetHeavyNoPartial, effectiveAsset)}) — o trade já pagou o payoff antes do alvo final.`,
+    });
+  }
+
+  if (flags.isDayPtsHeavy) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `Meta de ${fmtPtsLabel(active.ptsPerDayTarget, effectiveAsset)} brutos no dia com ${active.contracts} ${active.contracts === 1 ? 'contrato' : 'contratos'} ultrapassa ${fmtPtsLabel(ptsRange.dayHeavy, effectiveAsset)}/dia — aproxima-se da amplitude inteira de muitos pregões.`,
+    });
+  } else if (flags.isDayPtsAttention) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Buscar ${fmtPtsLabel(active.ptsPerDayTarget, effectiveAsset)} brutos no dia já é exigente (acima de ${fmtPtsLabel(ptsRange.dayAttention, effectiveAsset)}/dia) — considere aumentar um pouco a mão para reduzir a pontuação diária necessária.`,
+    });
+  }
+
+  if (flags.isStopTooShort) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `Stop de -${fmtPtsLabel(active.ptsPerOpStop, effectiveAsset)} por operação está curto demais (mínimo saudável: ${fmtPtsLabel(ptsRange.minHeavy, effectiveAsset)}) — risco alto de violinada/ruído e slippage.`,
+    });
+  } else if (flags.isStopBelowIdeal) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Stop de -${fmtPtsLabel(active.ptsPerOpStop, effectiveAsset)} está apertado (ideal a partir de ${fmtPtsLabel(ptsRange.minIdeal, effectiveAsset)}).`,
+    });
+  }
+
+  if (flags.isHeavyContracts) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `Mão pesada: ${active.contracts} contratos (+${flags.contractsOverIdealPct}% acima do teto ideal de ${flags.idealMaxContracts} ct · ${flags.compactContractsPct} da mesa).`,
+    });
+  } else if (flags.isAboveIdeal50) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Trabalhar com ${active.contracts} contratos (+${flags.contractsOverIdealPct}% acima da faixa ideal ${flags.idealRangeLabel}) demanda atenção — 50% ou mais acima da mão ideal eleva o risco operacional.`,
+    });
+  } else if (flags.isAboveIdealRange) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Trabalhar com ${active.contracts} contratos (+${flags.contractsOverIdealPct}% acima da faixa ideal ${flags.idealRangeLabel}) demanda atenção no gerenciamento de risco.`,
+    });
+  }
+
+  if (flags.isHeavyFees) {
+    alerts.push({
+      level: 'red',
+      title: 'Pesado',
+      body: `Taxas estimadas (${fmtBrlLabel(active.totalPeriodCost)}) consomem ${Math.round(flags.feePctOfTarget)}% da meta do plano.`,
+    });
+  } else if (flags.isAttentionFees) {
+    alerts.push({
+      level: 'amber',
+      title: 'Atenção',
+      body: `Taxas estimadas (${fmtBrlLabel(active.totalPeriodCost)}) consomem ${Math.round(flags.feePctOfTarget)}% da meta do plano.`,
+    });
+  }
+
+  return alerts;
+}
+
+/**
  * Single backend orchestrator that computes everything the frontend needs
  * in one fast server pass (calendar, all plan evaluations, recommendation,
  * leverage range, incoherence warnings, and full Gestão Sadia details).
@@ -1504,7 +2021,13 @@ export function computeWorkspaceEvaluation(
   const calendarForEval = profile.startDate ? calendarSummary : null;
 
   const validPlans = plans.filter(
-    (p) => p && typeof p.id === 'string' && Number.isFinite(p.target) && p.target > 0 && Number.isFinite(p.drawdown) && p.drawdown > 0,
+    (p) =>
+      p &&
+      typeof p.id === 'string' &&
+      Number.isFinite(p.target) &&
+      p.target > 0 &&
+      Number.isFinite(p.drawdown) &&
+      p.drawdown > 0,
   );
 
   const metricsList = validPlans.map((plan) =>
@@ -1512,20 +2035,28 @@ export function computeWorkspaceEvaluation(
   );
 
   const leverageRange = computeRecommendedLeverageRange(profile);
-  const idealPlusClosest = selectIdealAndClosestByFee(metricsList, leverageRange, 2);
+  const preferredDefaultPlanId = hasCompletedMesaIdeal(profile) ? null : DEFAULT_FALLBACK_PLAN_ID;
+  const idealPlusClosest = selectIdealAndClosestByFee(
+    metricsList,
+    leverageRange,
+    2,
+    preferredDefaultPlanId,
+  );
   const recommendedPlanId = idealPlusClosest.ideal?.plan.id ?? metricsList[0]?.plan.id ?? '';
-  const effectivePlanId =
-    selectedPlanId && metricsList.some((m) => m.plan.id === selectedPlanId)
-      ? selectedPlanId
-      : recommendedPlanId;
+  const selectedMetrics =
+    (selectedPlanId ? metricsList.find((m) => m.plan.id === selectedPlanId) : undefined) ??
+    metricsList.find((m) => m.plan.id === recommendedPlanId) ??
+    null;
+  const effectivePlanId = selectedMetrics?.plan.id ?? '';
 
-  const selectedMetrics = metricsList.find((m) => m.plan.id === effectivePlanId) ?? null;
   const selectedRiskDetail: RiskDetailPayload | null = selectedMetrics
     ? {
         planId: selectedMetrics.plan.id,
         mgmt: buildOperationalManagementPlan(selectedMetrics, profile),
-        scenarios: buildScenarioMatrix(selectedMetrics),
+        scenarios: buildScenarioMatrix(selectedMetrics, Boolean(profile.partialEnabled)),
         breachScenario: computeSingleStopBreachScenario(selectedMetrics),
+        checklist: buildPlanHealthChecklist(selectedMetrics, profile),
+        alerts: buildScenarioAlerts(selectedMetrics, profile),
         curve: buildProjectionCurve(selectedMetrics, profile),
         contractOptions: buildDynamicContractOptions(
           selectedMetrics.setup.contracts,

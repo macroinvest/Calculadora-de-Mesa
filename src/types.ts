@@ -95,6 +95,7 @@ export interface TraderProfile {
   partialPct: number;
   partialTargetPts: number | null;
   moveStopToBreakeven: boolean;
+  completedMesaIdeal?: boolean;
 }
 
 export interface CatalogFile {
@@ -345,16 +346,50 @@ export interface SingleStopBreachScenario {
   ddPct: number;
 }
 
+export type PlanHealthChecklistStatus = 'ok' | 'attention' | 'heavy';
+
+export interface PlanHealthChecklistItem {
+  id:
+    | 'expectancy'
+    | 'daily_risk'
+    | 'contracts'
+    | 'ops_per_day'
+    | 'target_and_daily_pts'
+    | 'stop_per_op'
+    | 'fees'
+    | 'firm_structure';
+  label: string;
+  status: PlanHealthChecklistStatus;
+  detail: string;
+}
+
+export interface ScenarioAlertItem {
+  level: 'amber' | 'red';
+  title: 'Atenção' | 'Pesado';
+  body: string;
+}
+
 export interface RiskDetailPayload {
   planId: string;
   mgmt: OperationalManagementPlan;
   scenarios: HealthySetup[];
   breachScenario?: SingleStopBreachScenario | null;
+  checklist: PlanHealthChecklistItem[];
+  alerts: ScenarioAlertItem[];
   curve: ProjectionPoint[];
   contractOptions: DynamicContractOption[];
   opsOptions: DynamicOpsOption[];
   minPayoffForWinRate: number;
-  ptsRange: { minHeavy: number; minIdeal: number; ideal: number; max: number };
+  ptsRange: {
+    minHeavy: number;
+    minIdeal: number;
+    ideal: number;
+    max: number;
+    dayAttention: number;
+    dayHeavy: number;
+    targetAttention: number;
+    targetHeavyNoPartial: number;
+  };
 }
 
 export interface CalculateResponse {

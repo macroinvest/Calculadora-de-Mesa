@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -84,7 +84,28 @@ function formatCompactPct(pct: number): string {
   return pct < 10 ? formatPct(pct, 1) : formatPct(pct, 0);
 }
 
-export function RiskView({
+const SCENARIO_ROW_STYLES = {
+  Sadio: {
+    gradientBg:
+      'bg-gradient-to-r from-emerald-50/40 via-emerald-50/75 to-emerald-100/90 dark:from-emerald-950/20 dark:via-emerald-950/35 dark:to-emerald-900/45 hover:from-emerald-50/70 hover:to-emerald-100 dark:hover:from-emerald-950/35 dark:hover:to-emerald-900/60',
+    labelColor: 'text-emerald-800 dark:text-emerald-300',
+    reasonColor: 'text-emerald-900/80 dark:text-emerald-200/85',
+  },
+  Pesado: {
+    gradientBg:
+      'bg-gradient-to-r from-red-50/40 via-red-50/75 to-red-100/90 dark:from-red-950/20 dark:via-red-950/35 dark:to-red-900/45 hover:from-red-50/70 hover:to-red-100 dark:hover:from-red-950/35 dark:hover:to-red-900/60',
+    labelColor: 'text-red-800 dark:text-red-300',
+    reasonColor: 'text-red-900/85 dark:text-red-200/85',
+  },
+  Atenção: {
+    gradientBg:
+      'bg-gradient-to-r from-amber-50/40 via-amber-50/75 to-amber-100/90 dark:from-amber-950/20 dark:via-amber-950/35 dark:to-amber-900/45 hover:from-amber-50/70 hover:to-amber-100 dark:hover:from-amber-950/35 dark:hover:to-amber-900/60',
+    labelColor: 'text-amber-800 dark:text-amber-300',
+    reasonColor: 'text-amber-900/85 dark:text-amber-200/85',
+  },
+} as const;
+
+export const RiskView = memo(function RiskView({
   metricsList,
   selectedPlanId,
   recommendedPlanId,
@@ -103,6 +124,14 @@ export function RiskView({
 
   const isRecommendedPlan = Boolean(
     metrics && recommendedMetrics && metrics.plan.id === recommendedMetrics.plan.id,
+  );
+
+  const hasPassedMesaIdeal = Boolean(
+    profile.completedMesaIdeal ||
+      (profile.currentCapital !== null && profile.currentCapital > 0) ||
+      (profile.currentContracts !== null && profile.currentContracts > 0) ||
+      (profile.desiredContracts !== null && profile.desiredContracts > 0) ||
+      (profile.monthlyIncomeGoal !== null && profile.monthlyIncomeGoal > 0),
   );
 
   const [openHelp, setOpenHelp] = useState<HelpTopic | null>(null);
@@ -137,6 +166,8 @@ export function RiskView({
     mgmt,
     scenarios,
     breachScenario,
+    checklist,
+    alerts: scenarioAlerts,
     curve,
     contractOptions,
     opsOptions,
@@ -167,8 +198,6 @@ export function RiskView({
   const scenarioTier = active.scenarioLabel ?? active.healthLabel;
   const scenarioLimitRow =
     scenarios.find((s) => s.contracts === maxC) ?? scenarios[scenarios.length - 1] ?? active;
-  const activeFeePctOfTarget =
-    metrics.plan.target > 0 ? (active.totalPeriodCost / metrics.plan.target) * 100 : 0;
 
   const scenarioHelpCopy: Record<ScenarioHelpTopic, { label: string; title: string; body: string }> = {
     config: {
@@ -179,17 +208,17 @@ export function RiskView({
     ptsDay: {
       label: 'Pts / dia',
       title: 'Como é calculado o Pts / dia?',
-      body: `Fórmula: (Meta líquida do dia + Taxas do dia) ÷ (Contratos × ${formatBRL(metrics.pointValue)}/pt). Ex. no limite (${scenarioLimitRow.contracts} ct · ${scenarioLimitRow.opsPerDay} op/d): (${formatBRL(metrics.exactDailyTarget)} + ${formatBRL(scenarioLimitRow.dailyCostRt)} taxas) ÷ (${scenarioLimitRow.contracts} × ${formatBRL(metrics.pointValue)}) = ${formatPts(scenarioLimitRow.ptsPerDayTarget, metrics.effectiveAsset)} por dia. Por isso, quanto mais contratos, menos pontos você precisa buscar — mas maior o custo em taxas.`,
+      body: `Fórmula: (Meta líquida do dia + Taxas do dia) ÷ (Contratos × ${formatBRL(metrics.pointValue)}/pt). Ex. no limite (${scenarioLimitRow.contracts} ct · ${scenarioLimitRow.opsPerDay} op/d): (${formatBRL(metrics.exactDailyTarget)} + ${formatBRL(scenarioLimitRow.dailyCostRt)} taxas) ÷ (${scenarioLimitRow.contracts} × ${formatBRL(metrics.pointValue)}) = ${formatPts(scenarioLimitRow.ptsPerDayTarget, metrics.effectiveAsset)} por dia. No ${metrics.effectiveAsset}, buscar acima de ${formatPts(ptsRange.dayAttention, metrics.effectiveAsset)}/dia exige atenção e acima de ${formatPts(ptsRange.dayHeavy, metrics.effectiveAsset)}/dia pesa demais frente à amplitude normal do pregão.`,
     },
     ptsOpGain: {
       label: 'Pts / op (gain)',
       title: 'Pts / op (gain)',
-      body: `É o Pts / dia dividido pela quantidade de operações no dia. Ex. na mão em uso (${active.contracts} ct · ${active.opsPerDay} op/d): ${formatPts(active.ptsPerDayTarget, metrics.effectiveAsset)} ÷ ${active.opsPerDay} = +${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)} brutos por operação.`,
+      body: `É o Pts / dia dividido pela quantidade de operações no dia. Ex. na mão em uso (${active.contracts} ct · ${active.opsPerDay} op/d): ${formatPts(active.ptsPerDayTarget, metrics.effectiveAsset)} ÷ ${active.opsPerDay} = +${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)} brutos por operação. No ${metrics.effectiveAsset}, alvos acima de ${formatPts(ptsRange.targetAttention, metrics.effectiveAsset)} até ${formatPts(ptsRange.targetHeavyNoPartial, metrics.effectiveAsset)} pedem atenção (já pagaram o payoff); alvos a partir de ${formatPts(ptsRange.targetHeavyNoPartial, metrics.effectiveAsset)} sem parcial são perigosos.`,
     },
     ptsOpStop: {
       label: 'Pts / op (stop)',
       title: 'Pts / op (stop)',
-      body: `Stop bruto por operação já descontando as taxas: (Stop líquido do dia − Taxas do dia) ÷ (Contratos × ${formatBRL(metrics.pointValue)}/pt × op/d). No ${metrics.effectiveAsset}, abaixo de ${formatPts(ptsRange.minHeavy, metrics.effectiveAsset)} é curto demais (ruído/slippage) e acima de ${formatPts(ptsRange.max, metrics.effectiveAsset)} é largo demais.`,
+      body: `Stop bruto por operação já descontando as taxas: (Stop líquido do dia − Taxas do dia) ÷ (Contratos × ${formatBRL(metrics.pointValue)}/pt × op/d). No ${metrics.effectiveAsset}, abaixo de ${formatPts(ptsRange.minHeavy, metrics.effectiveAsset)} é curto demais (ruído/slippage). Stops mais largos (até ${formatPts(ptsRange.max, metrics.effectiveAsset)}) dão mais folga e são normais em alta volatilidade (abertura, payroll) — o gargalo nesses casos é a meta total de pontos no dia e o tamanho do alvo.`,
     },
     periodCost: {
       label: 'Custos período',
@@ -199,141 +228,37 @@ export function RiskView({
     ddPctDay: {
       label: '% DD / dia',
       title: '% DD / dia (risco diário sobre o drawdown)',
-      body: `Percentual do stop máximo da mesa (${formatBRL(metrics.plan.drawdown, false)}) consumido em um dia de stop cheio: ${formatBRL(metrics.exactDailyStop)} ÷ ${formatBRL(metrics.plan.drawdown, false)} = ${formatPct(active.ddRiskPctPerDay, 1)}. Depende da meta, do prazo (${metrics.effectiveDays}d úteis), do acerto e do payoff — por isso é igual em todas as linhas.`,
+      body: `Percentual do stop máximo da mesa (${formatBRL(metrics.plan.drawdown, false)}) consumido em um dia de stop cheio: ${formatBRL(metrics.exactDailyStop)} ÷ ${formatBRL(metrics.plan.drawdown, false)} = ${formatPct(active.ddRiskPctPerDay, 1)} (saudável até 15% ao dia; acima de 15% pesa demais no fôlego). Depende da meta, do prazo (${metrics.effectiveDays}d úteis), do acerto e do payoff — por isso é igual em todas as linhas.`,
     },
     classification: {
       label: 'Classificação',
       title: 'Classificação operacional (Sadio · Atenção · Pesado)',
-      body: `Avalia a saúde prática de cada mão dentro deste plano: Verde (Sadio) indica execução equilibrada (2–4 op/d, stop saudável e taxas sob controle); Amarelo (Atenção) exige cuidado extra (1 op/d, 5–6 op/d, +50% contratos acima do ideal, stop apertado/largo ou taxas > 25%); Vermelho (Pesado) indica risco crítico (stop curto demais ou muito largo, > 6 op/d, mão pesada ou taxas > 40%).`,
+      body: `Avalia a saúde prática de cada mão dentro deste plano: Verde (Sadio) indica execução equilibrada (contratos na faixa ideal, 2–4 op/d, até ${formatPts(ptsRange.dayAttention, metrics.effectiveAsset)}/dia, alvo até ${formatPts(ptsRange.targetAttention, metrics.effectiveAsset)}/op, stop ≥ ${formatPts(ptsRange.minIdeal, metrics.effectiveAsset)}, DD/dia ≤ 15% e taxas ≤ 25%); Amarelo (Atenção) exige cuidado extra (contratos acima da faixa ideal, alvo > ${formatPts(ptsRange.targetAttention, metrics.effectiveAsset)} até ${formatPts(ptsRange.targetHeavyNoPartial, metrics.effectiveAsset)}/op, Pts/dia > ${formatPts(ptsRange.dayAttention, metrics.effectiveAsset)}, 1 op/d, 5–6 op/d, stop apertado ou taxas > 25%); Vermelho (Pesado) indica risco crítico (alvo ≥ ${formatPts(ptsRange.targetHeavyNoPartial, metrics.effectiveAsset)} sem parcial, Pts/dia > ${formatPts(ptsRange.dayHeavy, metrics.effectiveAsset)}, stop ≤ ${formatPts(ptsRange.minHeavy, metrics.effectiveAsset)}, > 6 op/d, DD/dia > 15%, mão pesada ou taxas > 40%).`,
     },
     justification: {
       label: 'Justificativa',
       title: 'Justificativa da classificação',
-      body: `Resume o principal motivo pelo qual a linha recebeu aquela cor — por exemplo, se o stop ficou curto (risco de ruído), muito largo (poucos contratos), se é tiro único (1 op/d), se tem muitas entradas (5–6+ op/d), se usa 50%+ contratos acima do ideal, se as taxas comem parte alta da meta ou se a mão está próxima do limite da mesa.`,
+      body: `Resume o principal motivo pelo qual a linha recebeu aquela cor — por exemplo, se trabalha com contratos acima da faixa ideal, se o alvo por operação ficou longo (> ${formatPts(ptsRange.targetAttention, metrics.effectiveAsset)} ou ≥ ${formatPts(ptsRange.targetHeavyNoPartial, metrics.effectiveAsset)} sem parcial), se a meta diária exige pontos demais (> ${formatPts(ptsRange.dayAttention, metrics.effectiveAsset)} ou > ${formatPts(ptsRange.dayHeavy, metrics.effectiveAsset)}/dia), se o stop ficou curto (ruído), se é tiro único (1 op/d), se tem muitas entradas (5–6+ op/d), se as taxas comem parte alta da meta ou se a mão está próxima do limite da mesa.`,
     },
   };
 
-  const scenarioAlerts: Array<{ level: 'amber' | 'red'; title: string; body: string }> = [];
-  if (!isNegativeExpectancy) {
-    if (active.opsPerDay > 6) {
-      scenarioAlerts.push({
-        level: 'red',
-        title: 'Pesado',
-        body: `${active.opsPerDay} operações/dia ultrapassa o limite de atenção (até 6 op/d), elevando o risco de overtrading e os custos.`,
-      });
-    } else if (active.opsPerDay === 1) {
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: 'Buscar a meta do dia em 1 única operação é possível, mas concentra todo o ganho e o stop diário em uma única entrada.',
-      });
-    } else if (active.opsPerDay >= 5) {
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: `Operar ${active.opsPerDay}x por dia aumenta exposição, cansaço e taxas — até 6 operações/dia demanda atenção redobrada.`,
-      });
-    }
-
-    if (active.ptsPerOpStop <= ptsRange.minHeavy + 1e-9) {
-      scenarioAlerts.push({
-        level: 'red',
-        title: 'Pesado',
-        body: `Stop de -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} por operação está curto demais (mínimo saudável: ${formatPts(ptsRange.minHeavy, metrics.effectiveAsset)}) — risco alto de violinada/ruído e slippage.`,
-      });
-    } else if (active.ptsPerOpStop < ptsRange.minIdeal - 1e-9) {
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: `Stop de -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} está apertado (ideal a partir de ${formatPts(ptsRange.minIdeal, metrics.effectiveAsset)}).`,
-      });
-    } else if (active.ptsPerOpStop > ptsRange.max + 1e-9) {
-      scenarioAlerts.push({
-        level: 'red',
-        title: 'Pesado',
-        body: `Stop muito largo (-${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)}/op · alvo +${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)}) com ${active.contracts} ${active.contracts === 1 ? 'contrato' : 'contratos'} — exige movimentos longos (referência saudável até ${formatPts(ptsRange.ideal, metrics.effectiveAsset)}).`,
-      });
-    } else if (active.ptsPerOpStop > ptsRange.ideal + 1e-9) {
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: `Stop largo (-${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)}/op) com ${active.contracts} ${active.contracts === 1 ? 'contrato' : 'contratos'} — acima da faixa ideal (até ${formatPts(ptsRange.ideal, metrics.effectiveAsset)}).`,
-      });
-    }
-
-    if (active.contracts > ideal.contracts * 2 && activeContractsPct > 35) {
-      const overPct = Math.round(((active.contracts - ideal.contracts) / Math.max(1, ideal.contracts)) * 100);
-      scenarioAlerts.push({
-        level: 'red',
-        title: 'Pesado',
-        body: `Mão pesada: ${active.contracts} contratos (+${overPct}% acima do ideal de ${ideal.contracts} ct · ${formatCompactPct(activeContractsPct)} da mesa).`,
-      });
-    } else if (active.contracts >= ideal.contracts * 1.5 - 1e-9) {
-      const overPct = Math.round(((active.contracts - ideal.contracts) / Math.max(1, ideal.contracts)) * 100);
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: `Trabalhar com ${active.contracts} contratos (+${overPct}% acima do ideal de ${ideal.contracts} ct) demanda atenção — 50% ou mais acima da mão ideal eleva o risco operacional.`,
-      });
-    }
-
-    if (activeFeePctOfTarget > 40) {
-      scenarioAlerts.push({
-        level: 'red',
-        title: 'Pesado',
-        body: `Taxas estimadas (${formatBRL(active.totalPeriodCost)}) consomem ${Math.round(activeFeePctOfTarget)}% da meta do plano.`,
-      });
-    } else if (activeFeePctOfTarget > 25) {
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: `Taxas estimadas (${formatBRL(active.totalPeriodCost)}) consomem ${Math.round(activeFeePctOfTarget)}% da meta do plano.`,
-      });
-    }
-
-    if (active.contracts === 1 && scenarioAlerts.length === 0) {
-      scenarioAlerts.push({
-        level: 'amber',
-        title: 'Atenção',
-        body: 'Com apenas 1 contrato não há saída parcial — a gestão acontece em saída única.',
-      });
-    }
-  }
-
-  const checklist = [
-    {
-      label: 'Expectativa matemática positiva',
-      ok: metrics.isViable && profile.winRatePct > metrics.breakevenWinRatePct,
-      detail: `Acerto ${formatPct(profile.winRatePct, 0)} vs equilíbrio ${formatPct(metrics.breakevenWinRatePct, 1)}`,
-    },
-    {
-      label: 'Fôlego confortável no drawdown',
-      ok: active.folegoDays >= 12,
-      detail: `${formatNumber(active.folegoDays, 1)} dias consecutivos de stop (ideal ≥ 12)`,
-    },
-    {
-      label: 'Risco diário controlado',
-      ok: active.ddRiskPctPerDay <= 8,
-      detail: `${formatPct(active.ddRiskPctPerDay, 1)} do drawdown por dia (ideal ≤ 8%)`,
-    },
-    {
-      label: 'Limite de perda realista em pontos por operação',
-      ok: active.isRealisticPts,
-      detail: `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} brutos por operação (ideal ${formatPts(ptsRange.minIdeal, metrics.effectiveAsset)} a ${formatPts(ptsRange.ideal, metrics.effectiveAsset)})`,
-    },
-    {
-      label: 'Respeita o stop diário da mesa',
-      ok: active.withinFirmDailyStop,
-      detail: metrics.plan.dailyStop
-        ? `${formatBRL(active.dailyStop)} vs limite ${formatBRL(metrics.plan.dailyStop)}`
-        : 'Mesa sem stop diário informado (confirme no regulamento)',
-    },
-    {
-      label: 'Drawdown seguro (sem trailing intradiário)',
-      ok: metrics.plan.ddType !== 'Trailing Intradiário',
-      detail: metrics.plan.ddType,
-    },
-  ];
+  const checklistOkCount = checklist.filter((item) => item.status === 'ok').length;
+  const checklistAttentionCount = checklist.filter((item) => item.status === 'attention').length;
+  const checklistHeavyCount = checklist.filter((item) => item.status === 'heavy').length;
+  const allChecklistOk = checklist.length > 0 && checklistOkCount === checklist.length;
+  const noPartialTargetNote = !isNegativeExpectancy
+    ? mgmt.noPartial.ptsPerOpTarget >= ptsRange.targetHeavyNoPartial - 1e-9
+      ? {
+          level: 'red' as const,
+          text: `Alvo ≥ +${formatPts(ptsRange.targetHeavyNoPartial, metrics.effectiveAsset)} sem parcial é perigoso — use saída parcial ou reduza os pontos/op.`,
+        }
+      : mgmt.noPartial.ptsPerOpTarget > ptsRange.targetAttention + 1e-9
+        ? {
+            level: 'amber' as const,
+            text: `Alvo acima de +${formatPts(ptsRange.targetAttention, metrics.effectiveAsset)} demanda atenção (já pagou o payoff antes da saída final).`,
+          }
+        : null
+    : null;
 
   return (
     <div className="space-y-8">
@@ -344,10 +269,12 @@ export function RiskView({
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
               Gestão do plano
             </h1>
-            {canSeeComparator && isRecommendedPlan && (
+            {isRecommendedPlan && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-md bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
                 <Sparkles className="w-3 h-3" aria-hidden="true" />
-                Plano indicado em Mesa Ideal
+                {canSeeComparator && hasPassedMesaIdeal
+                  ? 'Plano indicado em Mesa Ideal'
+                  : 'Plano indicado'}
               </span>
             )}
           </div>
@@ -366,7 +293,7 @@ export function RiskView({
         </div>
 
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full lg:w-auto shrink-0">
-          {canSeeComparator && !isRecommendedPlan && recommendedMetrics && (
+          {!isRecommendedPlan && recommendedMetrics && (
             <button
               type="button"
               onClick={() => {
@@ -407,7 +334,7 @@ export function RiskView({
           >
             {metricsList.map((m) => (
               <option key={m.plan.id} value={m.plan.id}>
-                {canSeeComparator && m.plan.id === recommendedPlanId ? '★ Indicado · ' : ''}
+                {m.plan.id === recommendedPlanId ? '★ Indicado · ' : ''}
                 {m.plan.firm} — {m.plan.name} (Meta {formatBRL(m.plan.target, false)})
               </option>
             ))}
@@ -1179,6 +1106,17 @@ export function RiskView({
                   ? 'Aguardando uma relação acerto × payoff viável.'
                   : `Entra com ${mgmt.noPartial.contracts} ${mgmt.noPartial.contracts === 1 ? 'contrato' : 'contratos'} e encerra tudo no alvo bruto de +${formatPts(mgmt.noPartial.ptsPerOpTarget, metrics.effectiveAsset)} (ou estopa em -${formatPts(mgmt.noPartial.ptsPerOpStop, metrics.effectiveAsset)}).`}
               </p>
+              {noPartialTargetNote && (
+                <p
+                  className={`text-[11px] font-medium leading-snug ${
+                    noPartialTargetNote.level === 'red'
+                      ? 'text-red-700 dark:text-red-400'
+                      : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  {noPartialTargetNote.text}
+                </p>
+              )}
             </div>
 
             <div className="p-4 space-y-1.5">
@@ -1317,9 +1255,22 @@ export function RiskView({
                     </div>
                   </td>
                   <td className="py-3.5 px-5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed align-top">
-                    {isNegativeExpectancy
-                      ? 'Aguardando uma relação acerto × payoff viável.'
-                      : `Entra com ${mgmt.noPartial.contracts} ${mgmt.noPartial.contracts === 1 ? 'contrato' : 'contratos'} e encerra tudo no alvo bruto de +${formatPts(mgmt.noPartial.ptsPerOpTarget, metrics.effectiveAsset)} (ou estopa em -${formatPts(mgmt.noPartial.ptsPerOpStop, metrics.effectiveAsset)}).`}
+                    <div>
+                      {isNegativeExpectancy
+                        ? 'Aguardando uma relação acerto × payoff viável.'
+                        : `Entra com ${mgmt.noPartial.contracts} ${mgmt.noPartial.contracts === 1 ? 'contrato' : 'contratos'} e encerra tudo no alvo bruto de +${formatPts(mgmt.noPartial.ptsPerOpTarget, metrics.effectiveAsset)} (ou estopa em -${formatPts(mgmt.noPartial.ptsPerOpStop, metrics.effectiveAsset)}).`}
+                    </div>
+                    {noPartialTargetNote && (
+                      <div
+                        className={`mt-1 text-[11px] font-medium ${
+                          noPartialTargetNote.level === 'red'
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        {noPartialTargetNote.text}
+                      </div>
+                    )}
                   </td>
                 </tr>
 
@@ -1582,24 +1533,7 @@ export function RiskView({
               const tier = s.scenarioLabel ?? s.healthLabel;
               const reason = s.scenarioReason || (tier === 'Sadio' ? 'Equilibrado' : '');
               const pctOfMesa = (s.contracts / maxC) * 100;
-              const gradientBg =
-                tier === 'Sadio'
-                  ? 'bg-gradient-to-r from-emerald-50/45 via-emerald-50/75 to-emerald-100/90 dark:from-emerald-950/20 dark:via-emerald-950/35 dark:to-emerald-900/45 hover:from-emerald-50/75 hover:to-emerald-100 dark:hover:from-emerald-950/35 dark:hover:to-emerald-900/60'
-                  : tier === 'Pesado'
-                    ? 'bg-gradient-to-r from-red-50/45 via-red-50/75 to-red-100/90 dark:from-red-950/20 dark:via-red-950/35 dark:to-red-900/45 hover:from-red-50/75 hover:to-red-100 dark:hover:from-red-950/35 dark:hover:to-red-900/60'
-                    : 'bg-gradient-to-r from-amber-50/45 via-amber-50/75 to-amber-100/90 dark:from-amber-950/20 dark:via-amber-950/35 dark:to-amber-900/45 hover:from-amber-50/75 hover:to-amber-100 dark:hover:from-amber-950/35 dark:hover:to-amber-900/60';
-              const labelColor =
-                tier === 'Sadio'
-                  ? 'text-emerald-800 dark:text-emerald-300'
-                  : tier === 'Pesado'
-                    ? 'text-red-800 dark:text-red-300'
-                    : 'text-amber-800 dark:text-amber-300';
-              const reasonColor =
-                tier === 'Sadio'
-                  ? 'text-emerald-900/75 dark:text-emerald-200/80'
-                  : tier === 'Pesado'
-                    ? 'text-red-900/80 dark:text-red-200/80'
-                    : 'text-amber-900/80 dark:text-amber-200/80';
+              const { gradientBg, labelColor, reasonColor } = SCENARIO_ROW_STYLES[tier];
 
               return (
                 <button
@@ -1773,24 +1707,7 @@ export function RiskView({
                   const tier = s.scenarioLabel ?? s.healthLabel;
                   const reason = s.scenarioReason || (tier === 'Sadio' ? 'Equilibrado' : '');
                   const pctOfMesa = (s.contracts / maxC) * 100;
-                  const gradientBg =
-                    tier === 'Sadio'
-                      ? 'bg-gradient-to-r from-emerald-50/40 via-emerald-50/75 to-emerald-100/90 dark:from-emerald-950/20 dark:via-emerald-950/35 dark:to-emerald-900/45 hover:from-emerald-50/70 hover:to-emerald-100 dark:hover:from-emerald-950/35 dark:hover:to-emerald-900/60'
-                      : tier === 'Pesado'
-                        ? 'bg-gradient-to-r from-red-50/40 via-red-50/75 to-red-100/90 dark:from-red-950/20 dark:via-red-950/35 dark:to-red-900/45 hover:from-red-50/70 hover:to-red-100 dark:hover:from-red-950/35 dark:hover:to-red-900/60'
-                        : 'bg-gradient-to-r from-amber-50/40 via-amber-50/75 to-amber-100/90 dark:from-amber-950/20 dark:via-amber-950/35 dark:to-amber-900/45 hover:from-amber-50/70 hover:to-amber-100 dark:hover:from-amber-950/35 dark:hover:to-amber-900/60';
-                  const labelColor =
-                    tier === 'Sadio'
-                      ? 'text-emerald-800 dark:text-emerald-300'
-                      : tier === 'Pesado'
-                        ? 'text-red-800 dark:text-red-300'
-                        : 'text-amber-800 dark:text-amber-300';
-                  const reasonColor =
-                    tier === 'Sadio'
-                      ? 'text-emerald-900/80 dark:text-emerald-200/85'
-                      : tier === 'Pesado'
-                        ? 'text-red-900/85 dark:text-red-200/85'
-                        : 'text-amber-900/85 dark:text-amber-200/85';
+                  const { gradientBg, labelColor, reasonColor } = SCENARIO_ROW_STYLES[tier];
 
                   return (
                     <tr
@@ -1900,29 +1817,81 @@ export function RiskView({
 
       {/* Health Checklist & Evolution Stages */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Checklist de saúde do plano
-          </h2>
+        <section
+          aria-label="Checklist de saúde do plano"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                Checklist de saúde do plano
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Mesmas regras dos cenários e da tabela por operação ({active.contracts} ct · {active.opsPerDay} op/d).
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold font-mono tabular-nums border ${
+                  allChecklistOk
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                    : checklistHeavyCount > 0
+                      ? 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
+                }`}
+              >
+                {allChecklistOk ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : checklistHeavyCount > 0 ? (
+                  <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                {allChecklistOk
+                  ? `${checklistOkCount}/${checklist.length} OK`
+                  : `${checklistOkCount}/${checklist.length} OK${checklistAttentionCount > 0 ? ` · ${checklistAttentionCount} Atenção` : ''}${checklistHeavyCount > 0 ? ` · ${checklistHeavyCount} Pesado` : ''}`}
+              </span>
+              {!allChecklistOk && (isCustomContracts || isCustomOps) && !isNegativeExpectancy && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null })}
+                  className="text-xs font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-900 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
+                >
+                  Usar ideal
+                </button>
+              )}
+            </div>
+          </div>
+
           <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
             {checklist.map((item) => (
-              <li key={item.label} className="py-2.5 flex items-start justify-between gap-4">
-                <div>
+              <li
+                key={item.id}
+                className={`py-2.5 flex items-start justify-between gap-4 ${
+                  item.status === 'heavy'
+                    ? '-mx-2 px-2 rounded-md bg-red-50/55 dark:bg-red-950/25'
+                    : item.status === 'attention'
+                      ? '-mx-2 px-2 rounded-md bg-amber-50/55 dark:bg-amber-950/25'
+                      : ''
+                }`}
+              >
+                <div className="min-w-0">
                   <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{item.label}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{item.detail}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 leading-snug">{item.detail}</div>
                 </div>
-                {item.ok ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400 shrink-0">
+                {item.status === 'ok' ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                     OK
                   </span>
+                ) : item.status === 'heavy' ? (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-400 shrink-0">
+                    <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                    Pesado
+                  </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400 shrink-0">
-                    {metrics.plan.ddType === 'Trailing Intradiário' && item.label.includes('Drawdown') ? (
-                      <ShieldAlert className="w-3.5 h-3.5 text-red-600 dark:text-red-400" aria-hidden="true" />
-                    ) : (
-                      <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 shrink-0">
+                    <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
                     Atenção
                   </span>
                 )}
@@ -1983,4 +1952,4 @@ export function RiskView({
       </div>
     </div>
   );
-}
+});

@@ -93,7 +93,7 @@ export const COMMON_FIRM_RULES: CommonRuleItem[] = [
   },
 ];
 
-export const ZERO7_CONTRACTS_BY_ID: Record<string, { total: number; win: number; wdo: number }> = {
+const ZERO7_CONTRACTS_BY_ID: Record<string, { total: number; win: number; wdo: number }> = {
   'zero7-trainee': { total: 8, win: 5, wdo: 3 },
   'zero7-junior': { total: 16, win: 10, wdo: 6 },
   'zero7-pleno': { total: 40, win: 25, wdo: 15 },
@@ -660,7 +660,7 @@ export function getRegulationPlanPrice(
   return { effectivePrice, fullPrice, activationFee, hasPromo };
 }
 
-export function getRegulationPlanLeverage(
+function getRegulationPlanLeverage(
   plan: Pick<PropPlan, 'drawdown' | 'fee' | 'feeFull' | 'promoExpiresAt' | 'activationFee'>,
   priceBasis: RegulationPriceBasis,
   todayIso?: string,

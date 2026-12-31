@@ -1,10 +1,6 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import {
-  doc,
-  getDocFromServer,
-  initializeFirestore,
-} from 'firebase/firestore';
+import { initializeFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
@@ -92,18 +88,3 @@ export function handleFirestoreError(
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
-
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (isFirestoreOfflineError(error)) {
-      console.warn(
-        'Não foi possível conectar ao Cloud Firestore agora. Operando em modo offline até restabelecer a conexão.',
-      );
-    }
-    // Permission errors on /test/connection are expected due to default-deny rules and confirm live connectivity.
-  }
-}
-
-void testConnection();
