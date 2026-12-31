@@ -9,11 +9,11 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
-// Bind explicitly to the provisioned Enterprise Firestore database ID and force long-polling
-// so proxies, extensions, or sandboxed iframes do not stall streaming WebChannel responses.
+// Bind explicitly to the provisioned Enterprise Firestore database ID and auto-detect long-polling
+// so healthy networks use fast streaming while restricted proxies/iframes fall back gracefully.
 export const db = initializeFirestore(
   app,
-  { experimentalForceLongPolling: true },
+  { experimentalAutoDetectLongPolling: true },
   firebaseConfig.firestoreDatabaseId,
 );
 export const auth = getAuth(app);

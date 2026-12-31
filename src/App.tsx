@@ -27,6 +27,7 @@ import {
   isLvlPlan,
 } from './lib/access';
 import { formatDateBR, getTodayLocalIso } from './lib/format';
+import { getDefaultApprovalDaysForPlan } from './lib/payout';
 import { useAuth } from './contexts/AuthContext';
 import { ComparatorView } from './components/ComparatorView';
 import { CrossFirmCompareView } from './components/CrossFirmCompareView';
@@ -132,6 +133,7 @@ export default function App() {
   const [calcResult, setCalcResult] = useState<CalculateResponse | null>(null);
   const [calcError, setCalcError] = useState<string | null>(null);
   const hasCalculatedOnce = useRef(false);
+  const hasSyncedInitialPlanDays = useRef(false);
 
   const [darkMode, setDarkMode] = useState<boolean>(
     () => localStorage.getItem(STORAGE_KEYS.theme) === 'dark',
@@ -262,6 +264,20 @@ export default function App() {
           hasCalculatedOnce.current = true;
           setCalcResult(res);
           setCalcError(null);
+          if (!hasSyncedInitialPlanDays.current) {
+            hasSyncedInitialPlanDays.current = true;
+            const activePlan =
+              res.metricsList.find((m) => m.plan.id === res.selectedPlanId)?.plan ??
+              res.metricsList[0]?.plan;
+            if (activePlan) {
+              const targetDays = getDefaultApprovalDaysForPlan(activePlan);
+              setProfile((prev) =>
+                prev.approvalDays === targetDays
+                  ? prev
+                  : { ...prev, approvalDays: targetDays, startDate: prev.startDate || todayIso, holidays: 0 },
+              );
+            }
+          }
         })
         .catch((err) => {
           if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -314,12 +330,25 @@ export default function App() {
     setCompareIds(ids.slice(0, 4));
   }, []);
 
-  const handleOpenRisk = useCallback((id: string) => {
-    setSelectedRiskId(id);
-    setProfile((prev) => ({ ...prev, preferredContracts: null, preferredOpsPerDay: null }));
-    setActiveTab('gestao');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleOpenRisk = useCallback(
+    (id: string) => {
+      const targetPlan = plans.find((p) => p.id === id);
+      const defaultDays = targetPlan ? getDefaultApprovalDaysForPlan(targetPlan) : null;
+      hasSyncedInitialPlanDays.current = true;
+      setSelectedRiskId(id);
+      setProfile((prev) => ({
+        ...prev,
+        preferredContracts: null,
+        preferredOpsPerDay: null,
+        ...(defaultDays !== null
+          ? { approvalDays: defaultDays, startDate: prev.startDate || getTodayLocalIso(), holidays: 0 }
+          : {}),
+      }));
+      setActiveTab('gestao');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [plans],
+  );
 
   const handleSavePlan = useCallback(
     (saved: PropPlan) => {

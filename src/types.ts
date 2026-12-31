@@ -128,6 +128,8 @@ export interface HealthySetup {
   isLowContracts: boolean;
   isLowOps: boolean;
   healthLabel: 'Sadio' | 'Atenção' | 'Pesado';
+  scenarioLabel: 'Sadio' | 'Atenção' | 'Pesado';
+  scenarioReason: string;
 }
 
 export interface PartialExitPlan {
@@ -340,15 +342,26 @@ export interface OperationalManagementPlan {
   withPartial: PartialFullHandScenario;
 }
 
+export interface SingleStopBreachScenario {
+  contracts: number;
+  opsPerDay: 1;
+  stopPts: number;
+  stopPtsNoFees: number;
+  costOneOp: number;
+  totalLoss: number;
+  ddPct: number;
+}
+
 export interface RiskDetailPayload {
   planId: string;
   mgmt: OperationalManagementPlan;
   scenarios: HealthySetup[];
+  breachScenario?: SingleStopBreachScenario | null;
   curve: ProjectionPoint[];
   contractOptions: DynamicContractOption[];
   opsOptions: DynamicOpsOption[];
   minPayoffForWinRate: number;
-  ptsRange: { minIdeal: number; ideal: number; max: number };
+  ptsRange: { minHeavy: number; minIdeal: number; ideal: number; max: number };
 }
 
 export interface CalculateResponse {

@@ -20,6 +20,7 @@ import type {
   ProjectionPoint,
   PropPlan,
   RiskDetailPayload,
+  SingleStopBreachScenario,
   TraderProfile,
   Verdict,
 } from '../src/types';
@@ -134,17 +135,26 @@ export function getCostPerContract(asset: AssetCode, profile: TraderProfile): nu
 }
 
 export function getHealthyPtsCeiling(asset: AssetCode): {
+  minHeavy: number;
   minIdeal: number;
   ideal: number;
   max: number;
 } {
-  if (asset === 'WIN') return { minIdeal: 125, ideal: 200, max: 350 };
-  return { minIdeal: 2.5, ideal: 4.0, max: 7.0 };
+  if (asset === 'WIN') return { minHeavy: 100, minIdeal: 125, ideal: 200, max: 350 };
+  return { minHeavy: 2.0, minIdeal: 2.5, ideal: 4.0, max: 7.0 };
 }
 
 /**
- * Ideal contract sizing: 1 contract for every R$ 800,00 to R$ 1.000,00 of the
- * plan's overall target (meta geral), clamped to [1, maxContracts].
+ * Half-down rounding: fractional part strictly above 0.5 rounds up,
+ * while 0.5 or below rounds down.
+ */
+export function roundHalfDown(value: number): number {
+  return Math.ceil(value - 0.5 - 1e-9);
+}
+
+/**
+ * Ideal contract sizing: 9% to 11% of (meta ÷ 100), rounded half-down
+ * (> 0.5 rounds up, <= 0.5 rounds down), clamped to [1, maxContracts].
  */
 export function computeIdealContractRangeForTarget(
   target: number,
@@ -154,25 +164,13 @@ export function computeIdealContractRangeForTarget(
   const safeTarget = Math.max(0, target);
   if (safeTarget <= 0) return { minContracts: 1, maxContracts: 1 };
 
-  const rawMin = Math.ceil(safeTarget / 1000);
-  const rawMax = Math.floor(safeTarget / 800);
+  const metaDiv100 = safeTarget / 100;
+  const rawMin = roundHalfDown(metaDiv100 * 0.09);
+  const rawMax = roundHalfDown(metaDiv100 * 0.11);
 
-  if (rawMin <= rawMax) {
-    const minC = Math.max(1, Math.min(safeMax, rawMin));
-    const maxC = Math.max(minC, Math.min(safeMax, rawMax));
-    return { minContracts: minC, maxContracts: maxC };
-  }
-
-  const low = Math.max(1, Math.min(safeMax, rawMax));
-  const high = Math.max(1, Math.min(safeMax, rawMin));
-  const distToRange = (ct: number) => {
-    const perCt = safeTarget / ct;
-    if (perCt < 800) return 800 - perCt;
-    if (perCt > 1000) return perCt - 1000;
-    return 0;
-  };
-  const chosen = distToRange(low) <= distToRange(high) ? low : high;
-  return { minContracts: chosen, maxContracts: chosen };
+  const minContracts = Math.max(1, Math.min(safeMax, rawMin));
+  const maxContractsClamped = Math.max(minContracts, Math.min(safeMax, rawMax));
+  return { minContracts, maxContracts: maxContractsClamped };
 }
 
 /**
@@ -271,7 +269,9 @@ export function buildSetupForConfig(
   const folegoDays = dailyStop > 0 ? plan.drawdown / dailyStop : 0;
   const withinFirmDailyStop = plan.dailyStop ? dailyStop <= plan.dailyStop + 0.01 : true;
 
-  const { ideal, max } = getHealthyPtsCeiling(asset);
+  const { minHeavy, minIdeal, ideal, max } = getHealthyPtsCeiling(asset);
+  const isStopTooShort = ptsPerOpStop <= minHeavy + 1e-9;
+  const isStopBelowIdeal = !isStopTooShort && ptsPerOpStop < minIdeal - 1e-9;
   const isRealisticPts = ptsPerOpStop <= max + 1e-9;
   const isIdealPts = ptsPerOpStop <= ideal + 1e-9;
   const { maxContracts: idealMaxContracts } = computeIdealContractRangeForTarget(
@@ -279,16 +279,75 @@ export function buildSetupForConfig(
     plan.maxContracts,
   );
   const contractsPctOfMax = plan.maxContracts > 0 ? (safeContracts / plan.maxContracts) * 100 : 100;
+  const contractsOverIdealPct =
+    idealMaxContracts > 0 ? Math.round(((safeContracts - idealMaxContracts) / idealMaxContracts) * 100) : 0;
   const isLowContracts = safeContracts <= idealMaxContracts || contractsPctOfMax <= 25;
-  const isLowOps = safeOps <= 4;
+  const isLowOps = safeOps >= 2 && safeOps <= 4;
+  const isSingleOp = safeOps === 1;
+  const isHighOpsAttention = safeOps >= 5 && safeOps <= 6;
+  const isExcessiveOps = safeOps > 6;
   const isHeavyContracts = safeContracts > idealMaxContracts * 2 && contractsPctOfMax > 35;
-  const isModerateContracts = safeContracts > Math.max(idealMaxContracts, 3) && contractsPctOfMax > 25;
+  const isAboveIdeal50 = !isHeavyContracts && safeContracts >= idealMaxContracts * 1.5 - 1e-9;
+  const isModerateContracts =
+    !isHeavyContracts &&
+    (isAboveIdeal50 || (safeContracts > Math.max(idealMaxContracts, 3) && contractsPctOfMax > 25));
+  const feePctOfTarget = plan.target > 0 ? (totalPeriodCost / plan.target) * 100 : 0;
+  const isHeavyFees = feePctOfTarget > 40;
+  const isAttentionFees = !isHeavyFees && feePctOfTarget > 25;
 
   let healthLabel: HealthySetup['healthLabel'] = 'Sadio';
-  if (!withinFirmDailyStop || ddRiskPctPerDay > 15 || !isRealisticPts || isHeavyContracts || safeOps > 8) {
+  if (
+    !withinFirmDailyStop ||
+    ddRiskPctPerDay > 15 ||
+    !isRealisticPts ||
+    isStopTooShort ||
+    isHeavyContracts ||
+    isExcessiveOps ||
+    isHeavyFees
+  ) {
     healthLabel = 'Pesado';
-  } else if (ddRiskPctPerDay > 8 || !isIdealPts || isModerateContracts || safeOps > 4) {
+  } else if (
+    ddRiskPctPerDay > 8 ||
+    !isIdealPts ||
+    isStopBelowIdeal ||
+    isModerateContracts ||
+    isSingleOp ||
+    isHighOpsAttention ||
+    isAttentionFees
+  ) {
     healthLabel = 'Atenção';
+  }
+
+  // Operational scenario classification (compares contract/ops setups within the same plan)
+  const heavyReasons: string[] = [];
+  if (!withinFirmDailyStop) heavyReasons.push('Estoura stop da mesa');
+  if (ddRiskPctPerDay > 15) heavyReasons.push('DD/dia > 15%');
+  if (isStopTooShort) heavyReasons.push('Stop curto (ruído)');
+  if (!isRealisticPts) heavyReasons.push('Stop muito largo');
+  if (isExcessiveOps) heavyReasons.push(`Acima de 6 op/d`);
+  if (isHeavyFees) heavyReasons.push(`Taxas ${Math.round(feePctOfTarget)}% da meta`);
+  if (isHeavyContracts) heavyReasons.push(`Mão pesada (${Math.round(contractsPctOfMax)}% mesa)`);
+
+  const attentionReasons: string[] = [];
+  if (isSingleOp) attentionReasons.push('1 op/d · tiro único');
+  if (isHighOpsAttention) attentionReasons.push(`${safeOps} op/d · exige atenção`);
+  if (isAboveIdeal50) {
+    attentionReasons.push(`+${contractsOverIdealPct}% acima do ideal`);
+  } else if (isModerateContracts && !isHeavyContracts) {
+    attentionReasons.push(`Mão alta (${Math.round(contractsPctOfMax)}% mesa)`);
+  }
+  if (isStopBelowIdeal) attentionReasons.push('Stop apertado');
+  if (!isIdealPts && isRealisticPts) attentionReasons.push('Stop largo');
+  if (isAttentionFees) attentionReasons.push(`Taxas ${Math.round(feePctOfTarget)}% da meta`);
+
+  let scenarioLabel: HealthySetup['scenarioLabel'] = 'Sadio';
+  let scenarioReason = ddRiskPctPerDay > 8 ? 'Equilibrado (DD/d elevado)' : 'Equilibrado';
+  if (heavyReasons.length > 0) {
+    scenarioLabel = 'Pesado';
+    scenarioReason = heavyReasons.slice(0, 2).join(' · ');
+  } else if (attentionReasons.length > 0) {
+    scenarioLabel = 'Atenção';
+    scenarioReason = attentionReasons.slice(0, 2).join(' · ');
   }
 
   return {
@@ -308,6 +367,8 @@ export function buildSetupForConfig(
     isLowContracts,
     isLowOps,
     healthLabel,
+    scenarioLabel,
+    scenarioReason,
   };
 }
 
@@ -371,8 +432,15 @@ export function findRecommendedHealthySetup(
     plan.maxContracts,
   );
   const maxOpsSearch = 20;
+  // Prioritize 2-4 op/d (Sadio) before 1 op/d or 5-6 op/d (Atenção) and 7+ op/d (Pesado).
+  const opsPriorityOrder = [
+    2, 3, 4,
+    1,
+    5, 6,
+    ...Array.from({ length: maxOpsSearch - 6 }, (_, idx) => idx + 7),
+  ];
 
-  for (let ops = 1; ops <= maxOpsSearch; ops += 1) {
+  for (const ops of opsPriorityOrder) {
     for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
       const candidate = buildSetupForConfig(
         plan,
@@ -392,7 +460,7 @@ export function findRecommendedHealthySetup(
   }
 
   let bestUnderIdeal: HealthySetup | null = null;
-  for (let ops = 1; ops <= maxOpsSearch; ops += 1) {
+  for (const ops of opsPriorityOrder) {
     for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
       const candidate = buildSetupForConfig(
         plan,
@@ -1116,41 +1184,60 @@ export function buildScenarioMatrix(metrics: PlanMetrics): HealthySetup[] {
   const { plan, setup, exactDailyTarget, exactDailyStop, effectiveDays, effectiveAsset, pointValue, costPerContractRt } =
     metrics;
   const maxC = Math.max(1, plan.maxContracts || 1);
-  const dynamicContracts = buildDynamicContractOptions(setup.contracts, maxC);
-  const dynamicOps = buildDynamicOpsOptions(setup.opsPerDay);
+  const dailyVolume = Math.max(1, setup.contracts * setup.opsPerDay);
 
-  const candidates: Array<{ contracts: number; ops: number }> = [];
-  for (const opt of dynamicContracts) {
-    candidates.push({ contracts: opt.contracts, ops: setup.opsPerDay });
+  const candidates: Array<{ contracts: number; ops: number }> = [
+    { contracts: setup.contracts, ops: setup.opsPerDay },
+  ];
+
+  // 1. Daily-volume equivalents across 1..6 ops/day (max hand at 1 op/d down to min hand at 6 op/d)
+  const volumeByContracts = new Map<number, { ops: number; diff: number }>();
+  for (const ops of [1, 2, 3, 4, 5, 6]) {
+    const rawCt = dailyVolume / ops;
+    const ct = Math.max(1, Math.min(maxC, Math.round(rawCt)));
+    const diff = Math.abs(ct * ops - dailyVolume) / dailyVolume;
+    const isBoundary = ops === 1 || ops === 6;
+    if (!isBoundary && diff > 0.16) continue;
+    const prev = volumeByContracts.get(ct);
+    if (!prev || diff < prev.diff - 1e-6) {
+      volumeByContracts.set(ct, { ops, diff });
+    }
   }
-  for (const opOpt of dynamicOps) {
-    if (opOpt.ops !== setup.opsPerDay) {
-      candidates.push({ contracts: setup.contracts, ops: opOpt.ops });
+  for (const [ct, info] of volumeByContracts.entries()) {
+    candidates.push({ contracts: ct, ops: info.ops });
+  }
+
+  // 2. Under-leveraged contrast at the ideal ops/day (shows why too few contracts widens the stop)
+  if (setup.contracts >= 2) {
+    const lowCt = Math.max(1, Math.floor(setup.contracts * 0.5));
+    if (lowCt < setup.contracts) {
+      candidates.push({ contracts: lowCt, ops: setup.opsPerDay });
     }
   }
 
-  if (setup.contracts > 3) {
-    candidates.unshift({ contracts: Math.max(1, Math.round(setup.contracts * 0.5)), ops: setup.opsPerDay });
-  } else {
-    candidates.unshift({ contracts: 1, ops: 1 });
-    if (maxC >= 5) candidates.push({ contracts: 5, ops: 2 });
+  // 3. One step heavier than ideal at the same ops/day (shows tighter stop / rising fees)
+  if (setup.contracts + 1 <= maxC) {
+    candidates.push({ contracts: setup.contracts + 1, ops: setup.opsPerDay });
   }
-  if (maxC > 5) {
+
+  // 4. Firm contract limit stress test
+  if (maxC > setup.contracts) {
     candidates.push({ contracts: maxC, ops: Math.max(2, setup.opsPerDay) });
   }
 
   const seen = new Set<string>();
   const rows: HealthySetup[] = [];
   for (const c of candidates) {
-    const ct = Math.min(maxC, Math.max(1, c.contracts));
-    const key = `${ct}-${c.ops}`;
+    const ct = Math.min(maxC, Math.max(1, Math.round(c.contracts)));
+    const ops = Math.max(1, Math.round(c.ops));
+    const key = `${ct}-${ops}`;
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push(
       buildSetupForConfig(
         plan,
         ct,
-        c.ops,
+        ops,
         exactDailyTarget,
         exactDailyStop,
         effectiveDays,
@@ -1160,7 +1247,44 @@ export function buildScenarioMatrix(metrics: PlanMetrics): HealthySetup[] {
       ),
     );
   }
+
+  // Order smoothly from fewest contracts (top) to firm limit (bottom)
+  rows.sort((a, b) => a.contracts - b.contracts || b.opsPerDay - a.opsPerDay);
   return rows;
+}
+
+/**
+ * Calculates what stop size (in points) using the plan's maxContracts in 1 op/day
+ * would consume 100% of the firm's total drawdown in a single stop.
+ */
+export function computeSingleStopBreachScenario(
+  metrics: PlanMetrics,
+): SingleStopBreachScenario | null {
+  const drawdown = metrics.plan.drawdown;
+  const pointValue = metrics.pointValue;
+  const costPerContractRt = Math.max(0, metrics.costPerContractRt);
+  const contracts = Math.max(1, Math.round(metrics.plan.maxContracts || 1));
+  if (!Number.isFinite(drawdown) || drawdown <= 0 || !Number.isFinite(pointValue) || pointValue <= 0) {
+    return null;
+  }
+
+  const cashPerPoint = contracts * pointValue;
+  const costOneOp = contracts * costPerContractRt;
+  const availableForStop = Math.max(0, drawdown - costOneOp);
+  const stopPts = availableForStop / cashPerPoint;
+  const stopPtsNoFees = drawdown / cashPerPoint;
+  const totalLoss = costOneOp + stopPts * cashPerPoint;
+  const ddPct = (totalLoss / drawdown) * 100;
+
+  return {
+    contracts,
+    opsPerDay: 1,
+    stopPts,
+    stopPtsNoFees,
+    costOneOp,
+    totalLoss,
+    ddPct,
+  };
 }
 
 export function buildProjectionCurve(
@@ -1320,10 +1444,8 @@ export function buildOperationalManagementPlan(
   const contractsNoPartial = Math.max(1, Math.min(maxC, activeSetup.contracts));
   const noPartial = buildHandMetrics(contractsNoPartial);
 
-  const canPartial = maxC >= 2;
-  const contractsWithPartial = canPartial
-    ? Math.min(maxC, Math.max(2, contractsNoPartial))
-    : 1;
+  const canPartial = maxC >= 2 && contractsNoPartial >= 2;
+  const contractsWithPartial = canPartial ? contractsNoPartial : Math.min(maxC, 2);
   const withPartialBase = buildHandMetrics(contractsWithPartial);
 
   const setupForPartial: HealthySetup = {
@@ -1417,6 +1539,7 @@ export function computeWorkspaceEvaluation(
         planId: selectedMetrics.plan.id,
         mgmt: buildOperationalManagementPlan(selectedMetrics, profile),
         scenarios: buildScenarioMatrix(selectedMetrics),
+        breachScenario: computeSingleStopBreachScenario(selectedMetrics),
         curve: buildProjectionCurve(selectedMetrics, profile),
         contractOptions: buildDynamicContractOptions(
           selectedMetrics.setup.contracts,

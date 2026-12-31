@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   Calendar,
   CheckCircle2,
@@ -25,10 +26,26 @@ import {
   formatPts,
   getTodayLocalIso,
 } from '../lib/format';
+import {
+  classifyPlanModality,
+  DEFAULT_SEM_PRAZO_DAYS,
+  DEFAULT_SIMULADOR_REMUNERADO_DAYS,
+  getDefaultApprovalDaysForPlan,
+} from '../lib/payout';
 import { ProjectionChart } from './ProjectionChart';
 import { NumericInput } from './NumericInput';
 
 type HelpTopic = 'winRate' | 'payoff' | 'approvalDays';
+
+type ScenarioHelpTopic =
+  | 'config'
+  | 'ptsDay'
+  | 'ptsOpGain'
+  | 'ptsOpStop'
+  | 'periodCost'
+  | 'ddPctDay'
+  | 'classification'
+  | 'justification';
 
 const HELP_COPY: Record<HelpTopic, { title: string; body: string }> = {
   winRate: {
@@ -41,7 +58,7 @@ const HELP_COPY: Record<HelpTopic, { title: string; body: string }> = {
   },
   approvalDays: {
     title: 'Como escolher o prazo para aprovação?',
-    body: 'Quanto maior o prazo, menor a meta e o risco diário. Ex.: R$ 5.000 em 30 dias exige o dobro por dia de R$ 5.000 em 60 dias. Em planos sem prazo, recomenda-se usar 75 dias como folga confortável.',
+    body: 'O prazo é preenchido conforme o plano escolhido: prazo fixo do regulamento (ex.: 30 ou 60 dias), 45 dias em Simulador Remunerado (como FastTrack) e 75 dias em planos sem prazo. Quanto maior o prazo, menor a meta e o risco diário.',
   },
 };
 
@@ -91,6 +108,10 @@ export function RiskView({
   const [openHelp, setOpenHelp] = useState<HelpTopic | null>(null);
   const toggleHelp = (topic: HelpTopic) => setOpenHelp((prev) => (prev === topic ? null : topic));
 
+  const [openScenarioHelp, setOpenScenarioHelp] = useState<ScenarioHelpTopic | null>(null);
+  const toggleScenarioHelp = (topic: ScenarioHelpTopic) =>
+    setOpenScenarioHelp((prev) => (prev === topic ? null : topic));
+
   const todayIso = getTodayLocalIso();
   const effectiveStartDate = profile.startDate || todayIso;
   const effectiveApprovalDays = Math.max(1, Math.min(365, Math.round(profile.approvalDays || 60)));
@@ -112,8 +133,16 @@ export function RiskView({
     );
   }
 
-  const { mgmt, scenarios, curve, contractOptions, opsOptions, minPayoffForWinRate, ptsRange } =
-    riskDetail;
+  const {
+    mgmt,
+    scenarios,
+    breachScenario,
+    curve,
+    contractOptions,
+    opsOptions,
+    minPayoffForWinRate,
+    ptsRange,
+  } = riskDetail;
   const ideal = metrics.setup;
   const active = metrics.activeSetup;
   const maxC = metrics.plan.maxContracts || 1;
@@ -135,6 +164,141 @@ export function RiskView({
   const isNegativeExpectancy =
     !metrics.isViable || profile.winRatePct <= metrics.breakevenWinRatePct;
   const costPerOpRt = mgmt.noPartial.costPerOpRt;
+  const scenarioTier = active.scenarioLabel ?? active.healthLabel;
+  const scenarioLimitRow =
+    scenarios.find((s) => s.contracts === maxC) ?? scenarios[scenarios.length - 1] ?? active;
+  const activeFeePctOfTarget =
+    metrics.plan.target > 0 ? (active.totalPeriodCost / metrics.plan.target) * 100 : 0;
+
+  const scenarioHelpCopy: Record<ScenarioHelpTopic, { label: string; title: string; body: string }> = {
+    config: {
+      label: 'Configuração',
+      title: 'Configuração (contratos · op/d)',
+      body: `Combinação de contratos por operação e quantidade de trades no dia. Abaixo mostramos o % do limite da mesa (${maxC} ct) e o giro total diário (contratos × operações/dia). A lista mostra equivalentes de volume diário de 1 a 6 op/d, contraste com poucos contratos e o limite da mesa.`,
+    },
+    ptsDay: {
+      label: 'Pts / dia',
+      title: 'Como é calculado o Pts / dia?',
+      body: `Fórmula: (Meta líquida do dia + Taxas do dia) ÷ (Contratos × ${formatBRL(metrics.pointValue)}/pt). Ex. no limite (${scenarioLimitRow.contracts} ct · ${scenarioLimitRow.opsPerDay} op/d): (${formatBRL(metrics.exactDailyTarget)} + ${formatBRL(scenarioLimitRow.dailyCostRt)} taxas) ÷ (${scenarioLimitRow.contracts} × ${formatBRL(metrics.pointValue)}) = ${formatPts(scenarioLimitRow.ptsPerDayTarget, metrics.effectiveAsset)} por dia. Por isso, quanto mais contratos, menos pontos você precisa buscar — mas maior o custo em taxas.`,
+    },
+    ptsOpGain: {
+      label: 'Pts / op (gain)',
+      title: 'Pts / op (gain)',
+      body: `É o Pts / dia dividido pela quantidade de operações no dia. Ex. na mão em uso (${active.contracts} ct · ${active.opsPerDay} op/d): ${formatPts(active.ptsPerDayTarget, metrics.effectiveAsset)} ÷ ${active.opsPerDay} = +${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)} brutos por operação.`,
+    },
+    ptsOpStop: {
+      label: 'Pts / op (stop)',
+      title: 'Pts / op (stop)',
+      body: `Stop bruto por operação já descontando as taxas: (Stop líquido do dia − Taxas do dia) ÷ (Contratos × ${formatBRL(metrics.pointValue)}/pt × op/d). No ${metrics.effectiveAsset}, abaixo de ${formatPts(ptsRange.minHeavy, metrics.effectiveAsset)} é curto demais (ruído/slippage) e acima de ${formatPts(ptsRange.max, metrics.effectiveAsset)} é largo demais.`,
+    },
+    periodCost: {
+      label: 'Custos período',
+      title: 'Custos período (taxas e emolumentos)',
+      body: `Total estimado de corretagem/emolumentos até bater a meta: Contratos × op/d × ${formatBRL(metrics.costPerContractRt)} (ida+volta) × ${metrics.effectiveDays} dias úteis. Quanto maior o giro diário, mais taxas você paga (acima de 25% da meta pede atenção; acima de 40% pesa demais).`,
+    },
+    ddPctDay: {
+      label: '% DD / dia',
+      title: '% DD / dia (risco diário sobre o drawdown)',
+      body: `Percentual do stop máximo da mesa (${formatBRL(metrics.plan.drawdown, false)}) consumido em um dia de stop cheio: ${formatBRL(metrics.exactDailyStop)} ÷ ${formatBRL(metrics.plan.drawdown, false)} = ${formatPct(active.ddRiskPctPerDay, 1)}. Depende da meta, do prazo (${metrics.effectiveDays}d úteis), do acerto e do payoff — por isso é igual em todas as linhas.`,
+    },
+    classification: {
+      label: 'Classificação',
+      title: 'Classificação operacional (Sadio · Atenção · Pesado)',
+      body: `Avalia a saúde prática de cada mão dentro deste plano: Verde (Sadio) indica execução equilibrada (2–4 op/d, stop saudável e taxas sob controle); Amarelo (Atenção) exige cuidado extra (1 op/d, 5–6 op/d, +50% contratos acima do ideal, stop apertado/largo ou taxas > 25%); Vermelho (Pesado) indica risco crítico (stop curto demais ou muito largo, > 6 op/d, mão pesada ou taxas > 40%).`,
+    },
+    justification: {
+      label: 'Justificativa',
+      title: 'Justificativa da classificação',
+      body: `Resume o principal motivo pelo qual a linha recebeu aquela cor — por exemplo, se o stop ficou curto (risco de ruído), muito largo (poucos contratos), se é tiro único (1 op/d), se tem muitas entradas (5–6+ op/d), se usa 50%+ contratos acima do ideal, se as taxas comem parte alta da meta ou se a mão está próxima do limite da mesa.`,
+    },
+  };
+
+  const scenarioAlerts: Array<{ level: 'amber' | 'red'; title: string; body: string }> = [];
+  if (!isNegativeExpectancy) {
+    if (active.opsPerDay > 6) {
+      scenarioAlerts.push({
+        level: 'red',
+        title: 'Pesado',
+        body: `${active.opsPerDay} operações/dia ultrapassa o limite de atenção (até 6 op/d), elevando o risco de overtrading e os custos.`,
+      });
+    } else if (active.opsPerDay === 1) {
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: 'Buscar a meta do dia em 1 única operação é possível, mas concentra todo o ganho e o stop diário em uma única entrada.',
+      });
+    } else if (active.opsPerDay >= 5) {
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: `Operar ${active.opsPerDay}x por dia aumenta exposição, cansaço e taxas — até 6 operações/dia demanda atenção redobrada.`,
+      });
+    }
+
+    if (active.ptsPerOpStop <= ptsRange.minHeavy + 1e-9) {
+      scenarioAlerts.push({
+        level: 'red',
+        title: 'Pesado',
+        body: `Stop de -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} por operação está curto demais (mínimo saudável: ${formatPts(ptsRange.minHeavy, metrics.effectiveAsset)}) — risco alto de violinada/ruído e slippage.`,
+      });
+    } else if (active.ptsPerOpStop < ptsRange.minIdeal - 1e-9) {
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: `Stop de -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} está apertado (ideal a partir de ${formatPts(ptsRange.minIdeal, metrics.effectiveAsset)}).`,
+      });
+    } else if (active.ptsPerOpStop > ptsRange.max + 1e-9) {
+      scenarioAlerts.push({
+        level: 'red',
+        title: 'Pesado',
+        body: `Stop muito largo (-${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)}/op · alvo +${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)}) com ${active.contracts} ${active.contracts === 1 ? 'contrato' : 'contratos'} — exige movimentos longos (referência saudável até ${formatPts(ptsRange.ideal, metrics.effectiveAsset)}).`,
+      });
+    } else if (active.ptsPerOpStop > ptsRange.ideal + 1e-9) {
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: `Stop largo (-${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)}/op) com ${active.contracts} ${active.contracts === 1 ? 'contrato' : 'contratos'} — acima da faixa ideal (até ${formatPts(ptsRange.ideal, metrics.effectiveAsset)}).`,
+      });
+    }
+
+    if (active.contracts > ideal.contracts * 2 && activeContractsPct > 35) {
+      const overPct = Math.round(((active.contracts - ideal.contracts) / Math.max(1, ideal.contracts)) * 100);
+      scenarioAlerts.push({
+        level: 'red',
+        title: 'Pesado',
+        body: `Mão pesada: ${active.contracts} contratos (+${overPct}% acima do ideal de ${ideal.contracts} ct · ${formatCompactPct(activeContractsPct)} da mesa).`,
+      });
+    } else if (active.contracts >= ideal.contracts * 1.5 - 1e-9) {
+      const overPct = Math.round(((active.contracts - ideal.contracts) / Math.max(1, ideal.contracts)) * 100);
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: `Trabalhar com ${active.contracts} contratos (+${overPct}% acima do ideal de ${ideal.contracts} ct) demanda atenção — 50% ou mais acima da mão ideal eleva o risco operacional.`,
+      });
+    }
+
+    if (activeFeePctOfTarget > 40) {
+      scenarioAlerts.push({
+        level: 'red',
+        title: 'Pesado',
+        body: `Taxas estimadas (${formatBRL(active.totalPeriodCost)}) consomem ${Math.round(activeFeePctOfTarget)}% da meta do plano.`,
+      });
+    } else if (activeFeePctOfTarget > 25) {
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: `Taxas estimadas (${formatBRL(active.totalPeriodCost)}) consomem ${Math.round(activeFeePctOfTarget)}% da meta do plano.`,
+      });
+    }
+
+    if (active.contracts === 1 && scenarioAlerts.length === 0) {
+      scenarioAlerts.push({
+        level: 'amber',
+        title: 'Atenção',
+        body: 'Com apenas 1 contrato não há saída parcial — a gestão acontece em saída única.',
+      });
+    }
+  }
 
   const checklist = [
     {
@@ -207,7 +371,12 @@ export function RiskView({
               type="button"
               onClick={() => {
                 onSelectPlan(recommendedMetrics.plan.id);
-                onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null });
+                onUpdateProfile({
+                  preferredContracts: null,
+                  preferredOpsPerDay: null,
+                  approvalDays: getDefaultApprovalDaysForPlan(recommendedMetrics.plan),
+                  startDate: effectiveStartDate,
+                });
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-teal-300 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300 cursor-pointer whitespace-nowrap"
             >
@@ -219,8 +388,19 @@ export function RiskView({
           <select
             value={metrics.plan.id}
             onChange={(e) => {
-              onSelectPlan(e.target.value);
-              onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null });
+              const nextId = e.target.value;
+              const nextPlan = metricsList.find((m) => m.plan.id === nextId)?.plan;
+              onSelectPlan(nextId);
+              onUpdateProfile({
+                preferredContracts: null,
+                preferredOpsPerDay: null,
+                ...(nextPlan
+                  ? {
+                      approvalDays: getDefaultApprovalDaysForPlan(nextPlan),
+                      startDate: effectiveStartDate,
+                    }
+                  : {}),
+              });
             }}
             aria-label="Selecionar plano para gestão de risco"
             className="w-full sm:w-auto max-w-full min-w-0 px-3 py-2.5 sm:py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
@@ -235,7 +415,14 @@ export function RiskView({
 
           <button
             type="button"
-            onClick={() => onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null })}
+            onClick={() => {
+              onUpdateProfile({
+                preferredContracts: null,
+                preferredOpsPerDay: null,
+                approvalDays: getDefaultApprovalDaysForPlan(metrics.plan),
+                startDate: effectiveStartDate,
+              });
+            }}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 sm:py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Wand2 className="w-4 h-4" aria-hidden="true" />
@@ -475,146 +662,282 @@ export function RiskView({
               ' · Sem feriados B3 em dias úteis no período.'
             )}
           </p>
-          {metrics.plan.maxDays ? (
-            effectiveApprovalDays > metrics.plan.maxDays && (
-              <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                Atenção: o regulamento deste plano prevê prazo máximo de {metrics.plan.maxDays} dias corridos.
-              </p>
-            )
-          ) : (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+          {(() => {
+            const modality = classifyPlanModality(metrics.plan);
+            const planDefaultDays = getDefaultApprovalDaysForPlan(metrics.plan);
+            if (modality === 'direto_remunerado') {
+              return (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+                  <span>
+                    Simulador Remunerado: prazo padrão recomendado de{' '}
+                    <strong className="font-mono text-slate-700 dark:text-slate-200">
+                      {DEFAULT_SIMULADOR_REMUNERADO_DAYS} dias
+                    </strong>
+                    .
+                  </span>
+                  {effectiveApprovalDays !== DEFAULT_SIMULADOR_REMUNERADO_DAYS && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateProfile({
+                          approvalDays: DEFAULT_SIMULADOR_REMUNERADO_DAYS,
+                          startDate: effectiveStartDate,
+                        })
+                      }
+                      className="font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-900 dark:hover:text-teal-200 cursor-pointer"
+                    >
+                      Usar {DEFAULT_SIMULADOR_REMUNERADO_DAYS} dias
+                    </button>
+                  )}
+                </p>
+              );
+            }
+            if (!metrics.plan.maxDays) {
+              return (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+                  <span>
+                    Plano sem prazo: recomenda-se usar{' '}
+                    <strong className="font-mono text-slate-700 dark:text-slate-200">
+                      {DEFAULT_SEM_PRAZO_DAYS} dias
+                    </strong>{' '}
+                    como folga confortável.
+                  </span>
+                  {effectiveApprovalDays !== DEFAULT_SEM_PRAZO_DAYS && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateProfile({
+                          approvalDays: DEFAULT_SEM_PRAZO_DAYS,
+                          startDate: effectiveStartDate,
+                        })
+                      }
+                      className="font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-900 dark:hover:text-teal-200 cursor-pointer"
+                    >
+                      Usar {DEFAULT_SEM_PRAZO_DAYS} dias
+                    </button>
+                  )}
+                </p>
+              );
+            }
+            if (effectiveApprovalDays < planDefaultDays) {
+              return (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
+                  <span>
+                    Prazo do regulamento deste plano:{' '}
+                    <strong className="font-mono text-slate-700 dark:text-slate-200">
+                      {planDefaultDays} dias corridos
+                    </strong>
+                    .
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateProfile({
+                        approvalDays: planDefaultDays,
+                        startDate: effectiveStartDate,
+                      })
+                    }
+                    className="font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-900 dark:hover:text-teal-200 cursor-pointer"
+                  >
+                    Usar {planDefaultDays} dias
+                  </button>
+                </p>
+              );
+            }
+            return null;
+          })()}
+          {metrics.plan.maxDays && effectiveApprovalDays > metrics.plan.maxDays && (
+            <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 flex flex-wrap items-center gap-2">
               <span>
-                Plano sem prazo: recomenda-se usar <strong className="font-mono text-slate-700 dark:text-slate-200">75 dias</strong> como folga confortável.
+                Atenção: o regulamento deste plano prevê prazo máximo de {metrics.plan.maxDays} dias corridos.
               </span>
-              {effectiveApprovalDays !== 75 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateProfile({ approvalDays: 75, startDate: effectiveStartDate })
-                  }
-                  className="font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-900 dark:hover:text-teal-200 cursor-pointer"
-                >
-                  Usar 75 dias
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateProfile({
+                    approvalDays: metrics.plan.maxDays!,
+                    startDate: effectiveStartDate,
+                  })
+                }
+                className="font-semibold underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-100 cursor-pointer"
+              >
+                Usar {metrics.plan.maxDays} dias
+              </button>
             </p>
           )}
         </div>
 
         {/* Dynamic Contract (% of limit around ideal) & Centered Ops/day Controls */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
-            <span className="block sm:inline text-xs font-medium text-slate-600 dark:text-slate-400 sm:mr-0.5">
-              Contratos (% do limite):
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-            {contractOptions.map((opt) => {
-              const isSelected = active.contracts === opt.contracts;
-              return (
-                <button
-                  key={opt.contracts}
-                  type="button"
-                  onClick={() =>
-                    onUpdateProfile({
-                      preferredContracts: opt.isIdeal ? null : opt.contracts,
-                    })
-                  }
-                  title={
-                    opt.isIdeal
-                      ? `Mão ideal sugerida (${opt.contracts} ct · ${formatCompactPct(opt.pctOfMax)} do limite)`
-                      : `Simular ${opt.contracts} ct (${formatCompactPct(opt.pctOfMax)} do limite)`
-                  }
-                  className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
-                    isSelected
-                      ? 'bg-teal-700 border-teal-700 text-white dark:bg-teal-600 dark:border-teal-600'
-                      : opt.isIdeal
-                        ? 'border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 hover:bg-teal-100/80 dark:hover:bg-teal-950/70'
-                        : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {opt.isIdeal ? '★ ' : ''}
-                  {opt.contracts} ct{' '}
-                  <span className={isSelected ? 'text-teal-100' : 'text-slate-500 dark:text-slate-400'}>
-                    ({formatCompactPct(opt.pctOfMax)})
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  Contratos (% do limite):
+                </span>
+                {!isNegativeExpectancy && (
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px] text-teal-800 dark:text-teal-300">
+                    <span className="font-semibold">
+                      ★ Ideal: {ideal.contracts} ct ({formatCompactPct(idealContractsPct)})
+                    </span>
+                    <span className="hidden sm:inline font-sans text-slate-500 dark:text-slate-400">
+                      · 9%–11% da meta÷100
+                    </span>
+                    {isCustomContracts ? (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateProfile({ preferredContracts: null })}
+                        className="font-sans font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
+                      >
+                        Usar ideal
+                      </button>
+                    ) : (
+                      <span className="font-sans text-teal-700/80 dark:text-teal-400/80">· em uso</span>
+                    )}
                   </span>
-                </button>
-              );
-            })}
-            <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-              <span className="sr-only">Quantidade personalizada de contratos</span>
-              <NumericInput
-                min={1}
-                max={maxC}
-                integer
-                value={active.contracts}
-                onChange={(v) => {
-                  const clamped = Math.max(1, Math.min(maxC, v));
-                  onUpdateProfile({
-                    preferredContracts: clamped === ideal.contracts ? null : clamped,
-                  });
-                }}
-                aria-label="Quantidade personalizada de contratos"
-                className="w-16 px-2 py-1.5 sm:py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              />
-              <span>ct</span>
-            </label>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {contractOptions.map((opt) => {
+                  const isSelected = active.contracts === opt.contracts;
+                  return (
+                    <button
+                      key={opt.contracts}
+                      type="button"
+                      onClick={() =>
+                        onUpdateProfile({
+                          preferredContracts: opt.isIdeal ? null : opt.contracts,
+                        })
+                      }
+                      title={
+                        opt.isIdeal
+                          ? `Mão ideal sugerida (${opt.contracts} ct · ${formatCompactPct(opt.pctOfMax)} do limite)`
+                          : `Simular ${opt.contracts} ct (${formatCompactPct(opt.pctOfMax)} do limite)`
+                      }
+                      className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
+                        isSelected
+                          ? 'bg-teal-700 border-teal-700 text-white dark:bg-teal-600 dark:border-teal-600'
+                          : opt.isIdeal
+                            ? 'border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 hover:bg-teal-100/80 dark:hover:bg-teal-950/70'
+                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {opt.isIdeal ? '★ ' : ''}
+                      {opt.contracts} ct{' '}
+                      <span className={isSelected ? 'text-teal-100' : 'text-slate-500 dark:text-slate-400'}>
+                        ({formatCompactPct(opt.pctOfMax)})
+                      </span>
+                    </button>
+                  );
+                })}
+                <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="sr-only">Quantidade personalizada de contratos</span>
+                  <NumericInput
+                    min={1}
+                    max={maxC}
+                    integer
+                    value={active.contracts}
+                    onChange={(v) => {
+                      const clamped = Math.max(1, Math.min(maxC, v));
+                      onUpdateProfile({
+                        preferredContracts: clamped === ideal.contracts ? null : clamped,
+                      });
+                    }}
+                    aria-label="Quantidade personalizada de contratos"
+                    className="w-16 px-2 py-1.5 sm:py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  />
+                  <span>ct</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                <span className="font-medium text-slate-700 dark:text-slate-300">Ops/dia:</span>
+                {!isNegativeExpectancy && (
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px] text-teal-800 dark:text-teal-300">
+                    <span className="font-semibold">★ Ideal: {ideal.opsPerDay} op/d</span>
+                    <span className="hidden sm:inline font-sans text-slate-500 dark:text-slate-400">
+                      · Stop -{formatPts(ideal.ptsPerOpStop, metrics.effectiveAsset)}
+                    </span>
+                    {isCustomOps ? (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateProfile({ preferredOpsPerDay: null })}
+                        className="font-sans font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
+                      >
+                        Usar ideal
+                      </button>
+                    ) : (
+                      <span className="font-sans text-teal-700/80 dark:text-teal-400/80">· em uso</span>
+                    )}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {opsOptions.map((opt) => {
+                  const isSelected = active.opsPerDay === opt.ops;
+                  return (
+                    <button
+                      key={opt.ops}
+                      type="button"
+                      onClick={() =>
+                        onUpdateProfile({
+                          preferredOpsPerDay: opt.isIdeal ? null : opt.ops,
+                        })
+                      }
+                      title={
+                        opt.isIdeal
+                          ? `Frequência ideal sugerida (${opt.ops} op/dia)`
+                          : `Simular ${opt.ops} operações por dia`
+                      }
+                      className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
+                        isSelected
+                          ? 'bg-teal-700 border-teal-700 text-white dark:bg-teal-600 dark:border-teal-600'
+                          : opt.isIdeal
+                            ? 'border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 hover:bg-teal-100/80 dark:hover:bg-teal-950/70'
+                            : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {opt.isIdeal ? '★ ' : ''}
+                      {opt.ops} op/d
+                    </button>
+                  );
+                })}
+                <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="sr-only">Operações por dia personalizadas</span>
+                  <NumericInput
+                    min={1}
+                    max={20}
+                    integer
+                    value={active.opsPerDay}
+                    onChange={(v) => {
+                      const clamped = Math.max(1, Math.min(20, v));
+                      onUpdateProfile({
+                        preferredOpsPerDay: clamped === ideal.opsPerDay ? null : clamped,
+                      });
+                    }}
+                    aria-label="Operações por dia personalizadas"
+                    className="w-14 px-2 py-1.5 sm:py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  />
+                  <span>op/d</span>
+                </label>
+              </div>
             </div>
           </div>
 
-          <div className="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-1.5">
-            <span className="block sm:inline text-xs font-medium text-slate-600 dark:text-slate-400 sm:mr-0.5">
-              Ops/dia:
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-            {opsOptions.map((opt) => {
-              const isSelected = active.opsPerDay === opt.ops;
-              return (
-                <button
-                  key={opt.ops}
-                  type="button"
-                  onClick={() =>
-                    onUpdateProfile({
-                      preferredOpsPerDay: opt.isIdeal ? null : opt.ops,
-                    })
-                  }
-                  title={
-                    opt.isIdeal
-                      ? `Frequência ideal sugerida (${opt.ops} op/dia)`
-                      : `Simular ${opt.ops} operações por dia`
-                  }
-                  className={`px-2.5 py-1.5 sm:py-1 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap font-mono tabular-nums ${
-                    isSelected
-                      ? 'bg-teal-700 border-teal-700 text-white dark:bg-teal-600 dark:border-teal-600'
-                      : opt.isIdeal
-                        ? 'border-teal-300 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200 hover:bg-teal-100/80 dark:hover:bg-teal-950/70'
-                        : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {opt.isIdeal ? '★ ' : ''}
-                  {opt.ops} op/d
-                </button>
-              );
-            })}
-            <label className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-              <span className="sr-only">Operações por dia personalizadas</span>
-              <NumericInput
-                min={1}
-                max={20}
-                integer
-                value={active.opsPerDay}
-                onChange={(v) => {
-                  const clamped = Math.max(1, Math.min(20, v));
-                  onUpdateProfile({
-                    preferredOpsPerDay: clamped === ideal.opsPerDay ? null : clamped,
-                  });
-                }}
-                aria-label="Operações por dia personalizadas"
-                className="w-14 px-2 py-1.5 sm:py-1 text-xs font-mono tabular-nums text-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              />
-              <span>op/d</span>
-            </label>
-            </div>
-          </div>
+          {scenarioAlerts.map((alert, idx) => (
+            <p
+              key={`${alert.title}-${idx}`}
+              className={`text-[11px] font-medium rounded-lg px-3 py-2 border ${
+                alert.level === 'red'
+                  ? 'text-red-800 dark:text-red-300 bg-red-50/70 dark:bg-red-950/30 border-red-200 dark:border-red-900/60'
+                  : 'text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
+              }`}
+            >
+              <strong>{alert.title}:</strong> {alert.body}
+            </p>
+          ))}
         </div>
       </section>
 
@@ -649,25 +972,25 @@ export function RiskView({
         </section>
       )}
 
-      {/* 3. 6 KPI Cards: Horizontal sleek rows on mobile, 2x3 on tablet, 3x2 on desktop */}
-      <section aria-label="Resumo diário, mundo ideal e mão atual" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+      {/* 3. 4 Balanced KPI Cards (ideal contracts/ops integrated into the selector above) */}
+      <section aria-label="Resumo diário e mão atual" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs text-slate-500 dark:text-slate-400">Meta do dia (na tela)</div>
             <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {isNegativeExpectancy
                 ? 'Expectativa ≤ 0'
-                : `Líq. ${formatBRL(mgmt.dailyGainNet)} · ${formatNumber(metrics.daysGain, 1)}d gain`}
+                : `Líq. ${formatBRL(mgmt.dailyGainNet)} + ${formatBRL(mgmt.dailyCostRt)} taxas`}
             </div>
           </div>
           <div className="text-right sm:text-left shrink-0">
             <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-teal-700 dark:text-teal-400 whitespace-nowrap">
               {isNegativeExpectancy ? '—' : formatBRL(mgmt.dailyGainGross)}
             </div>
-            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <div className="hidden sm:block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {isNegativeExpectancy
                 ? 'Expectativa ≤ 0'
-                : `Líq. ${formatBRL(mgmt.dailyGainNet)} · ${formatNumber(metrics.daysGain, 1)}d gain`}
+                : `Líq. ${formatBRL(mgmt.dailyGainNet)} + ${formatBRL(mgmt.dailyCostRt)} taxas`}
             </div>
           </div>
         </div>
@@ -678,17 +1001,17 @@ export function RiskView({
             <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {isNegativeExpectancy
                 ? `DD ${formatBRL(metrics.plan.drawdown, false)}`
-                : `Líq. ${formatBRL(mgmt.dailyLossNet)} · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
+                : `Líq. ${formatBRL(mgmt.dailyLossNet)} − ${formatBRL(mgmt.dailyCostRt)} taxas · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
             </div>
           </div>
           <div className="text-right sm:text-left shrink-0">
             <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400 whitespace-nowrap">
               {isNegativeExpectancy ? '—' : formatBRL(mgmt.dailyLossGross)}
             </div>
-            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <div className="hidden sm:block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {isNegativeExpectancy
                 ? `DD ${formatBRL(metrics.plan.drawdown, false)}`
-                : `Líq. ${formatBRL(mgmt.dailyLossNet)} · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
+                : `Líq. ${formatBRL(mgmt.dailyLossNet)} − ${formatBRL(mgmt.dailyCostRt)} taxas · ${formatPct(active.ddRiskPctPerDay, 1)} DD`}
             </div>
           </div>
         </div>
@@ -706,7 +1029,7 @@ export function RiskView({
             <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
               {isNegativeExpectancy ? '—' : `+${formatPts(active.ptsPerOpTarget, metrics.effectiveAsset)}`}
             </div>
-            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <div className="hidden sm:block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {isNegativeExpectancy
                 ? 'Ajuste acerto/payoff'
                 : `Stop -${formatPts(active.ptsPerOpStop, metrics.effectiveAsset)} · ${formatBRL(mgmt.noPartial.cashPerOpTargetGross)} / ${formatBRL(mgmt.noPartial.cashPerOpStopGross)}`}
@@ -714,111 +1037,33 @@ export function RiskView({
           </div>
         </div>
 
-        <div className="bg-teal-50/45 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/80 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center sm:justify-between gap-2">
-              <span className="text-xs font-medium text-teal-900 dark:text-teal-200">
-                Contratos ideais
-              </span>
-              {!isNegativeExpectancy && (
-                isCustomContracts ? (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateProfile({ preferredContracts: null })}
-                    className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
-                  >
-                    Usar {ideal.contracts} ct
-                  </button>
-                ) : (
-                  <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
-                    Em uso
-                  </span>
-                )
-              )}
-            </div>
-            <div className="mt-0.5 sm:hidden text-[11px] text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
-              {isNegativeExpectancy
-                ? `Limite ${maxC} ct`
-                : `1 ct/R$ 800–1k meta · ${formatCompactPct(idealContractsPct)} de ${maxC} ct`}
-            </div>
-          </div>
-          <div className="text-right sm:text-left shrink-0">
-            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-teal-800 dark:text-teal-300 whitespace-nowrap">
-              {isNegativeExpectancy ? '—' : `${ideal.contracts} ct`}
-            </div>
-            <div className="hidden sm:block mt-0.5 text-xs text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
-              {isNegativeExpectancy
-                ? `Limite ${maxC} ct`
-                : `1 ct/R$ 800–1k meta · ${formatCompactPct(idealContractsPct)} de ${maxC} ct`}
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-teal-50/45 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/80 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center sm:justify-between gap-2">
-              <span className="text-xs font-medium text-teal-900 dark:text-teal-200">
-                Operações ideais / dia
-              </span>
-              {!isNegativeExpectancy && (
-                isCustomOps ? (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateProfile({ preferredOpsPerDay: null })}
-                    className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 underline underline-offset-2 hover:text-teal-950 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
-                  >
-                    Usar {ideal.opsPerDay} op/d
-                  </button>
-                ) : (
-                  <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
-                    Em uso
-                  </span>
-                )
-              )}
-            </div>
-            <div className="mt-0.5 sm:hidden text-[11px] text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
-              {isNegativeExpectancy
-                ? 'Ajuste acerto/payoff'
-                : `Stop ideal -${formatPts(ideal.ptsPerOpStop, metrics.effectiveAsset)} · ${ideal.healthLabel}`}
-            </div>
-          </div>
-          <div className="text-right sm:text-left shrink-0">
-            <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-teal-800 dark:text-teal-300 whitespace-nowrap">
-              {isNegativeExpectancy ? '—' : `${ideal.opsPerDay} op/dia`}
-            </div>
-            <div className="hidden sm:block mt-0.5 text-xs text-teal-900/75 dark:text-teal-200/75 font-mono tabular-nums">
-              {isNegativeExpectancy
-                ? 'Ajuste acerto/payoff'
-                : `Stop ideal -${formatPts(ideal.ptsPerOpStop, metrics.effectiveAsset)} · ${ideal.healthLabel}`}
-            </div>
-          </div>
-        </div>
-
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center sm:justify-between gap-x-2 gap-y-0.5">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Mão atual<span className="hidden sm:inline"> na simulação</span>
-              </span>
-              <span
-                className={`text-[11px] font-medium whitespace-nowrap ${
-                  isCustomContracts || isCustomOps
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-slate-500 dark:text-slate-400'
-                }`}
-              >
-                {isCustomContracts || isCustomOps ? 'Personalizada' : 'Mundo ideal'}
-              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Mão atual</span>
+              {!isNegativeExpectancy && (isCustomContracts || isCustomOps) ? (
+                <button
+                  type="button"
+                  onClick={() => onUpdateProfile({ preferredContracts: null, preferredOpsPerDay: null })}
+                  className="text-[11px] font-semibold text-teal-700 dark:text-teal-300 underline underline-offset-2 hover:text-teal-900 dark:hover:text-teal-100 cursor-pointer whitespace-nowrap"
+                >
+                  Voltar p/ ideal
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-teal-700 dark:text-teal-400 whitespace-nowrap">
+                  {scenarioTier === 'Sadio' ? 'Ideal · Sadio' : scenarioTier}
+                </span>
+              )}
             </div>
             <div className="mt-0.5 sm:hidden text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
-              {`${formatCompactPct(activeContractsPct)} da mesa · Taxas ${formatBRL(mgmt.dailyCostRt)}/dia`}
+              {`${formatCompactPct(activeContractsPct)} da mesa · ${formatBRL(mgmt.dailyCostRt)}/dia`}
             </div>
           </div>
           <div className="text-right sm:text-left shrink-0">
             <div className="sm:mt-1 text-lg sm:text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
               {active.contracts} ct · {mgmt.opsPerDay} op/d
             </div>
-            <div className="hidden sm:block mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+            <div className="hidden sm:block mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
               {`${formatCompactPct(activeContractsPct)} da mesa · Taxas ${formatBRL(mgmt.dailyCostRt)}/dia`}
             </div>
           </div>
@@ -965,7 +1210,9 @@ export function RiskView({
               )}
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {!mgmt.withPartial.available
-                  ? 'Esta mesa permite no máximo 1 contrato, impossibilitando saída parcial.'
+                  ? maxC < 2
+                    ? 'Esta mesa permite no máximo 1 contrato, impossibilitando saída parcial.'
+                    : 'Com 1 contrato na simulação não há saída parcial — use 2 ct ou mais para fracionar a mão.'
                   : isNegativeExpectancy
                     ? 'Ajuste acerto e payoff para calcular os pontos da parcial e da mão final.'
                     : `Garante +${formatBRL(mgmt.withPartial.partialPlan.partialCash)} na 1ª saída (${mgmt.withPartial.partialPlan.partialContracts} ct em +${formatPts(mgmt.withPartial.partialPlan.partialPts, metrics.effectiveAsset)}) e conduz ${mgmt.withPartial.partialPlan.runnerContracts} ct até +${formatPts(mgmt.withPartial.partialPlan.runnerPtsNeeded, metrics.effectiveAsset)}.`}
@@ -1114,7 +1361,9 @@ export function RiskView({
                   </td>
                   <td className="py-3.5 px-5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed align-top">
                     {!mgmt.withPartial.available ? (
-                      'Esta mesa permite no máximo 1 contrato, impossibilitando saída parcial.'
+                      maxC < 2
+                        ? 'Esta mesa permite no máximo 1 contrato, impossibilitando saída parcial.'
+                        : 'Com 1 contrato na simulação não há saída parcial — use 2 ct ou mais para fracionar a mão.'
                     ) : isNegativeExpectancy ? (
                       'Ajuste acerto e payoff para calcular os pontos da parcial e da mão final.'
                     ) : (
@@ -1229,7 +1478,9 @@ export function RiskView({
                   .
                 </>
               ) : !mgmt.withPartial.available ? (
-                'A saída parcial divide a mão em duas partes para colocar lucro no bolso cedo e proteger o restante no 0×0. Este plano permite apenas 1 contrato, então a gestão acontece em saída única.'
+                maxC < 2
+                  ? 'A saída parcial divide a mão em duas partes para colocar lucro no bolso cedo e proteger o restante no 0×0. Este plano permite apenas 1 contrato, então a gestão acontece em saída única.'
+                  : 'A saída parcial exige pelo menos 2 contratos para fracionar a mão. Como a simulação atual está com 1 contrato, o cálculo acima usa saída única.'
               ) : (
                 'A saída parcial divide a mão em duas partes: realiza lucro cedo no 1º alvo e deixa o restante correr com stop protegido no 0×0. Ajuste acerto/payoff para ver os valores reais da parcial.'
               )}
@@ -1260,20 +1511,96 @@ export function RiskView({
 
       {/* Scenarios Table: Low Contracts vs Firm Limit */}
       <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-            Cenários: poucos contratos vs. limite da mesa
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Clique em um cenário para testá-lo imediatamente nos indicadores acima.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+              Cenários: poucos contratos vs. limite da mesa
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Clique em um cenário para testá-lo acima ou no ícone{' '}
+              <AlertCircle className="inline w-3.5 h-3.5 align-[-2px] text-slate-400" aria-hidden="true" />{' '}
+              de cada coluna para ver como o número é calculado.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium">
+            <span className="text-emerald-700 dark:text-emerald-400">Verde: Sadio</span>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span className="text-amber-700 dark:text-amber-400">Amarelo: Atenção</span>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span className="text-red-700 dark:text-red-400">Vermelho: Pesado</span>
+          </div>
         </div>
+
+        {/* Mobile helper chips to inspect column formulas without clipping */}
+        <div className="md:hidden flex flex-wrap gap-1.5">
+          {(['ptsDay', 'ptsOpGain', 'ptsOpStop', 'periodCost', 'ddPctDay', 'classification', 'justification'] as ScenarioHelpTopic[]).map((topic) => (
+            <button
+              key={topic}
+              type="button"
+              onClick={() => toggleScenarioHelp(topic)}
+              aria-expanded={openScenarioHelp === topic}
+              className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors cursor-pointer ${
+                openScenarioHelp === topic
+                  ? 'border-teal-500 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-950/60 dark:text-teal-200'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900'
+              }`}
+            >
+              <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+              {scenarioHelpCopy[topic].label}
+            </button>
+          ))}
+        </div>
+
+        {openScenarioHelp && (
+          <div
+            role="note"
+            className="flex items-start justify-between gap-3 rounded-lg border border-teal-200 dark:border-teal-800/80 bg-teal-50/75 dark:bg-teal-950/40 px-3.5 py-2.5 text-xs text-teal-950 dark:text-teal-100"
+          >
+            <div className="flex items-start gap-2 leading-relaxed">
+              <AlertCircle className="w-4 h-4 mt-0.5 text-teal-700 dark:text-teal-300 shrink-0" aria-hidden="true" />
+              <div>
+                <strong className="font-semibold">{scenarioHelpCopy[openScenarioHelp].title}:</strong>{' '}
+                {scenarioHelpCopy[openScenarioHelp].body}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenScenarioHelp(null)}
+              aria-label="Fechar explicação da coluna"
+              className="p-0.5 rounded text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
           {/* Mobile tappable scenario cards */}
-          <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+          <div className="md:hidden divide-y divide-slate-200/70 dark:divide-slate-800/80">
             {scenarios.map((s) => {
               const isActive = s.contracts === active.contracts && s.opsPerDay === active.opsPerDay;
+              const tier = s.scenarioLabel ?? s.healthLabel;
+              const reason = s.scenarioReason || (tier === 'Sadio' ? 'Equilibrado' : '');
+              const pctOfMesa = (s.contracts / maxC) * 100;
+              const gradientBg =
+                tier === 'Sadio'
+                  ? 'bg-gradient-to-r from-emerald-50/45 via-emerald-50/75 to-emerald-100/90 dark:from-emerald-950/20 dark:via-emerald-950/35 dark:to-emerald-900/45 hover:from-emerald-50/75 hover:to-emerald-100 dark:hover:from-emerald-950/35 dark:hover:to-emerald-900/60'
+                  : tier === 'Pesado'
+                    ? 'bg-gradient-to-r from-red-50/45 via-red-50/75 to-red-100/90 dark:from-red-950/20 dark:via-red-950/35 dark:to-red-900/45 hover:from-red-50/75 hover:to-red-100 dark:hover:from-red-950/35 dark:hover:to-red-900/60'
+                    : 'bg-gradient-to-r from-amber-50/45 via-amber-50/75 to-amber-100/90 dark:from-amber-950/20 dark:via-amber-950/35 dark:to-amber-900/45 hover:from-amber-50/75 hover:to-amber-100 dark:hover:from-amber-950/35 dark:hover:to-amber-900/60';
+              const labelColor =
+                tier === 'Sadio'
+                  ? 'text-emerald-800 dark:text-emerald-300'
+                  : tier === 'Pesado'
+                    ? 'text-red-800 dark:text-red-300'
+                    : 'text-amber-800 dark:text-amber-300';
+              const reasonColor =
+                tier === 'Sadio'
+                  ? 'text-emerald-900/75 dark:text-emerald-200/80'
+                  : tier === 'Pesado'
+                    ? 'text-red-900/80 dark:text-red-200/80'
+                    : 'text-amber-900/80 dark:text-amber-200/80';
+
               return (
                 <button
                   key={`m-${s.contracts}-${s.opsPerDay}`}
@@ -1281,133 +1608,290 @@ export function RiskView({
                   onClick={() =>
                     onUpdateProfile({ preferredContracts: s.contracts, preferredOpsPerDay: s.opsPerDay })
                   }
-                  className={`w-full text-left p-3.5 space-y-2 transition-colors cursor-pointer ${
-                    isActive ? 'bg-teal-50/70 dark:bg-teal-950/35' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                  className={`w-full text-left p-3.5 space-y-2 transition-colors cursor-pointer ${gradientBg} ${
+                    isActive ? 'ring-1 ring-inset ring-slate-900/25 dark:ring-white/30' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {s.contracts} {s.contracts === 1 ? 'contrato' : 'contratos'} · {s.opsPerDay} op/d
-                      {s.contracts === ideal.contracts && s.opsPerDay === ideal.opsPerDay && (
-                        <span className="ml-1.5 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
-                          (Ideal)
-                        </span>
-                      )}
-                      {s.contracts === metrics.plan.maxContracts && (
-                        <span className="ml-1.5 text-[11px] font-normal text-amber-700 dark:text-amber-400">
-                          (Limite)
-                        </span>
-                      )}
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {s.contracts} {s.contracts === 1 ? 'contrato' : 'contratos'} · {s.opsPerDay} op/d
+                        {s.contracts === ideal.contracts && s.opsPerDay === ideal.opsPerDay && (
+                          <span className="ml-1.5 whitespace-nowrap text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+                            (Ideal)
+                          </span>
+                        )}
+                        {s.contracts === metrics.plan.maxContracts && (
+                          <span className="ml-1.5 whitespace-nowrap text-[11px] font-normal text-red-800 dark:text-red-300">
+                            (Limite)
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                        {formatCompactPct(pctOfMesa)} da mesa · {s.contracts * s.opsPerDay} ct/dia
+                        {isActive && (
+                          <span className="ml-1.5 whitespace-nowrap font-sans font-semibold text-slate-800 dark:text-slate-100">
+                            · Em uso
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <span
-                      className={`text-xs font-semibold shrink-0 ${
-                        s.healthLabel === 'Sadio'
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : s.healthLabel === 'Pesado'
-                            ? 'text-red-700 dark:text-red-400'
-                            : 'text-amber-700 dark:text-amber-400'
-                      }`}
-                    >
-                      {s.healthLabel}
-                    </span>
+                    <span className={`text-xs font-semibold shrink-0 ${labelColor}`}>{tier}</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
                     <div>
-                      <span className="block font-sans text-[10px] text-slate-500 dark:text-slate-400">Gain / op</span>
-                      <span className="text-teal-700 dark:text-teal-400 font-semibold">
+                      <span className="block font-sans text-[10px] text-slate-600 dark:text-slate-400">Gain / op</span>
+                      <span className="text-teal-800 dark:text-teal-300 font-semibold">
                         {formatPts(s.ptsPerOpTarget, metrics.effectiveAsset)}
                       </span>
                     </div>
                     <div>
-                      <span className="block font-sans text-[10px] text-slate-500 dark:text-slate-400">Stop / op</span>
-                      <span className="text-red-700 dark:text-red-400 font-semibold">
+                      <span className="block font-sans text-[10px] text-slate-600 dark:text-slate-400">Stop / op</span>
+                      <span className="text-red-800 dark:text-red-300 font-semibold">
                         {formatPts(s.ptsPerOpStop, metrics.effectiveAsset)}
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="block font-sans text-[10px] text-slate-500 dark:text-slate-400">% DD / dia</span>
+                      <span className="block font-sans text-[10px] text-slate-600 dark:text-slate-400">% DD / dia</span>
                       <span className="text-slate-900 dark:text-slate-100 font-semibold">
                         {formatPct(s.ddRiskPctPerDay, 1)}
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                     <span>Meta/dia: {formatPts(s.ptsPerDayTarget, metrics.effectiveAsset)}</span>
                     <span>Taxas: {formatBRL(s.totalPeriodCost)}</span>
                   </div>
+                  {reason && (
+                    <div className={`text-[11px] leading-snug pt-1 border-t border-slate-900/5 dark:border-white/5 ${reasonColor}`}>
+                      <strong className="font-semibold">Justificativa:</strong> {reason}
+                    </div>
+                  )}
                 </button>
               );
             })}
+
+            {breachScenario && (
+              <div
+                aria-label="Referência de quebra total em 1 operação"
+                className="p-3.5 space-y-2 border-t-2 border-red-300/80 dark:border-red-800/80 bg-gradient-to-r from-red-100/70 via-red-100/90 to-red-200/80 dark:from-red-950/55 dark:via-red-950/75 dark:to-red-900/65"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-red-950 dark:text-red-100">
+                      {breachScenario.contracts} {breachScenario.contracts === 1 ? 'contrato' : 'contratos'} · 1 op/d
+                      <span className="ml-1.5 whitespace-nowrap text-[11px] font-semibold text-red-800 dark:text-red-300">
+                        (Quebra total)
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-red-900/80 dark:text-red-200/80 font-mono tabular-nums">
+                      100% da mesa (máx.) · s/ taxas: {formatPts(breachScenario.stopPtsNoFees, metrics.effectiveAsset)}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold shrink-0 text-red-800 dark:text-red-300">Quebra</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+                  <div>
+                    <span className="block font-sans text-[10px] text-red-900/70 dark:text-red-200/70">Gain / op</span>
+                    <span className="text-red-900/70 dark:text-red-200/70">—</span>
+                  </div>
+                  <div>
+                    <span className="block font-sans text-[10px] text-red-900/70 dark:text-red-200/70">Stop / op</span>
+                    <span className="text-red-900 dark:text-red-200 font-bold">
+                      {formatPts(breachScenario.stopPts, metrics.effectiveAsset)}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="block font-sans text-[10px] text-red-900/70 dark:text-red-200/70">% DD / dia</span>
+                    <span className="text-red-900 dark:text-red-200 font-bold">
+                      {formatPct(breachScenario.ddPct, 1)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-red-900/80 dark:text-red-200/80 font-mono tabular-nums">
+                  <span>Perda 1 stop: {formatBRL(breachScenario.totalLoss)}</span>
+                  <span>Taxa 1 op: {formatBRL(breachScenario.costOneOp)}</span>
+                </div>
+                <div className="text-[11px] leading-snug pt-1 border-t border-red-900/10 dark:border-red-200/10 text-red-950/90 dark:text-red-100/90">
+                  <strong className="font-semibold">Justificativa:</strong> com a mão máxima da mesa ({breachScenario.contracts} ct), 1 único stop de{' '}
+                  {formatPts(breachScenario.stopPts, metrics.effectiveAsset)} zera o DD ({formatBRL(metrics.plan.drawdown, false)}).
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="hidden md:block overflow-x-auto table-scroll">
-            <table className="w-full text-sm border-collapse min-w-[760px]">
+            <table className="w-full text-sm border-collapse min-w-[920px]">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
-                  <th className="py-3 px-4 text-left font-medium">Configuração</th>
-                  <th className="py-3 px-4 text-right font-medium">Pts / dia</th>
-                  <th className="py-3 px-4 text-right font-medium">Pts / op (gain)</th>
-                  <th className="py-3 px-4 text-right font-medium">Pts / op (stop)</th>
-                  <th className="py-3 px-4 text-right font-medium">Custos período</th>
-                  <th className="py-3 px-4 text-right font-medium">% DD / dia</th>
-                  <th className="py-3 px-4 text-left font-medium">Classificação</th>
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400">
+                  {(
+                    [
+                      { key: 'config', align: 'left' },
+                      { key: 'ptsDay', align: 'right' },
+                      { key: 'ptsOpGain', align: 'right' },
+                      { key: 'ptsOpStop', align: 'right' },
+                      { key: 'periodCost', align: 'right' },
+                      { key: 'ddPctDay', align: 'right' },
+                      { key: 'classification', align: 'left' },
+                      { key: 'justification', align: 'left' },
+                    ] as Array<{ key: ScenarioHelpTopic; align: 'left' | 'right' }>
+                  ).map((col) => (
+                    <th
+                      key={col.key}
+                      className={`py-3 px-3.5 font-medium whitespace-nowrap ${
+                        col.align === 'right' ? 'text-right' : 'text-left'
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex items-center gap-1 ${
+                          col.align === 'right' ? 'justify-end' : 'justify-start'
+                        }`}
+                      >
+                        <span>{scenarioHelpCopy[col.key].label}</span>
+                        <button
+                          type="button"
+                          onClick={() => toggleScenarioHelp(col.key)}
+                          title={scenarioHelpCopy[col.key].body}
+                          aria-label={`Explicar ${scenarioHelpCopy[col.key].label}`}
+                          aria-expanded={openScenarioHelp === col.key}
+                          className={`p-0.5 rounded transition-colors cursor-pointer ${
+                            openScenarioHelp === col.key
+                              ? 'text-teal-700 dark:text-teal-300'
+                              : 'text-slate-400 hover:text-teal-700 dark:hover:text-teal-300'
+                          }`}
+                        >
+                          <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </span>
+                    </th>
+                  ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/80">
                 {scenarios.map((s) => {
                   const isActive = s.contracts === active.contracts && s.opsPerDay === active.opsPerDay;
+                  const tier = s.scenarioLabel ?? s.healthLabel;
+                  const reason = s.scenarioReason || (tier === 'Sadio' ? 'Equilibrado' : '');
+                  const pctOfMesa = (s.contracts / maxC) * 100;
+                  const gradientBg =
+                    tier === 'Sadio'
+                      ? 'bg-gradient-to-r from-emerald-50/40 via-emerald-50/75 to-emerald-100/90 dark:from-emerald-950/20 dark:via-emerald-950/35 dark:to-emerald-900/45 hover:from-emerald-50/70 hover:to-emerald-100 dark:hover:from-emerald-950/35 dark:hover:to-emerald-900/60'
+                      : tier === 'Pesado'
+                        ? 'bg-gradient-to-r from-red-50/40 via-red-50/75 to-red-100/90 dark:from-red-950/20 dark:via-red-950/35 dark:to-red-900/45 hover:from-red-50/70 hover:to-red-100 dark:hover:from-red-950/35 dark:hover:to-red-900/60'
+                        : 'bg-gradient-to-r from-amber-50/40 via-amber-50/75 to-amber-100/90 dark:from-amber-950/20 dark:via-amber-950/35 dark:to-amber-900/45 hover:from-amber-50/70 hover:to-amber-100 dark:hover:from-amber-950/35 dark:hover:to-amber-900/60';
+                  const labelColor =
+                    tier === 'Sadio'
+                      ? 'text-emerald-800 dark:text-emerald-300'
+                      : tier === 'Pesado'
+                        ? 'text-red-800 dark:text-red-300'
+                        : 'text-amber-800 dark:text-amber-300';
+                  const reasonColor =
+                    tier === 'Sadio'
+                      ? 'text-emerald-900/80 dark:text-emerald-200/85'
+                      : tier === 'Pesado'
+                        ? 'text-red-900/85 dark:text-red-200/85'
+                        : 'text-amber-900/85 dark:text-amber-200/85';
+
                   return (
                     <tr
                       key={`${s.contracts}-${s.opsPerDay}`}
                       onClick={() => onUpdateProfile({ preferredContracts: s.contracts, preferredOpsPerDay: s.opsPerDay })}
-                      className={`cursor-pointer transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40 ${
-                        isActive ? 'bg-teal-50/60 dark:bg-teal-950/30' : ''
+                      className={`cursor-pointer transition-colors ${gradientBg} ${
+                        isActive ? 'ring-1 ring-inset ring-slate-900/25 dark:ring-white/30' : ''
                       }`}
                     >
-                      <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">
-                        {s.contracts} {s.contracts === 1 ? 'contrato' : 'contratos'} · {s.opsPerDay} op/d
-                        {s.contracts === ideal.contracts && s.opsPerDay === ideal.opsPerDay && (
-                          <span className="ml-2 text-xs font-semibold text-teal-700 dark:text-teal-400">
-                            (Ideal)
+                      <td className="py-2.5 px-3.5 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                        <div>
+                          <span>
+                            {s.contracts} {s.contracts === 1 ? 'contrato' : 'contratos'} · {s.opsPerDay} op/d
                           </span>
-                        )}
-                        {s.contracts === metrics.plan.maxContracts && (
-                          <span className="ml-2 text-xs font-normal text-amber-700 dark:text-amber-400">
-                            (Limite da mesa)
-                          </span>
-                        )}
+                          {s.contracts === ideal.contracts && s.opsPerDay === ideal.opsPerDay && (
+                            <span className="ml-2 text-xs font-semibold text-teal-800 dark:text-teal-300">
+                              (Ideal)
+                            </span>
+                          )}
+                          {s.contracts === metrics.plan.maxContracts && (
+                            <span className="ml-2 text-xs font-normal text-red-800 dark:text-red-300">
+                              (Limite da mesa)
+                            </span>
+                          )}
+                          {isActive && (
+                            <span className="ml-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              · Em uso
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-normal font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                          {formatCompactPct(pctOfMesa)} da mesa · {s.contracts * s.opsPerDay} ct/dia
+                        </div>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {formatPts(s.ptsPerDayTarget, metrics.effectiveAsset)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {formatPts(s.ptsPerOpTarget, metrics.effectiveAsset)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {formatPts(s.ptsPerOpStop, metrics.effectiveAsset)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {formatBRL(s.totalPeriodCost)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         {formatPct(s.ddRiskPctPerDay, 1)}
                       </td>
-                      <td className="py-2.5 px-4">
-                        <span
-                          className={`font-medium ${
-                            s.healthLabel === 'Sadio'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : s.healthLabel === 'Pesado'
-                                ? 'text-red-700 dark:text-red-400'
-                                : 'text-amber-700 dark:text-amber-400'
-                          }`}
-                        >
-                          {s.healthLabel}
-                        </span>
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <span className={`font-semibold ${labelColor}`}>{tier}</span>
+                      </td>
+                      <td className={`py-2.5 px-3.5 text-xs leading-snug ${reasonColor}`}>
+                        {reason}
                       </td>
                     </tr>
                   );
                 })}
+
+                {breachScenario && (
+                  <tr
+                    aria-label="Referência de quebra total da mesa em 1 operação"
+                    className="border-t-2 border-red-300/80 dark:border-red-800/80 bg-gradient-to-r from-red-100/65 via-red-100/90 to-red-200/80 dark:from-red-950/55 dark:via-red-950/75 dark:to-red-900/65"
+                  >
+                    <td className="py-2.5 px-3.5 font-medium text-red-950 dark:text-red-100 whitespace-nowrap">
+                      <div>
+                        <span>
+                          {breachScenario.contracts} {breachScenario.contracts === 1 ? 'contrato' : 'contratos'} · 1 op/d
+                        </span>
+                        <span className="ml-2 text-xs font-semibold text-red-800 dark:text-red-300">
+                          (Quebra total)
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-normal font-mono tabular-nums text-red-900/80 dark:text-red-200/80">
+                        100% da mesa (máx.) · s/ taxas: {formatPts(breachScenario.stopPtsNoFees, metrics.effectiveAsset)}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-red-900/70 dark:text-red-200/70 whitespace-nowrap">
+                      —
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-red-900/70 dark:text-red-200/70 whitespace-nowrap">
+                      —
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-red-900 dark:text-red-200 whitespace-nowrap">
+                      {formatPts(breachScenario.stopPts, metrics.effectiveAsset)}
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right font-mono tabular-nums text-red-950 dark:text-red-100 whitespace-nowrap">
+                      <div>{formatBRL(breachScenario.costOneOp)}</div>
+                      <div className="text-[10px] text-red-900/75 dark:text-red-200/75">1 op (teste)</div>
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-red-900 dark:text-red-200 whitespace-nowrap">
+                      {formatPct(breachScenario.ddPct, 1)}
+                    </td>
+                    <td className="py-2.5 px-3.5 whitespace-nowrap">
+                      <span className="font-bold text-red-800 dark:text-red-300">Quebra</span>
+                    </td>
+                    <td className="py-2.5 px-3.5 text-xs leading-snug text-red-950/90 dark:text-red-100/90">
+                      Mão máxima da mesa ({breachScenario.contracts} ct) · 1 stop de {formatPts(breachScenario.stopPts, metrics.effectiveAsset)} zera o DD ({formatBRL(metrics.plan.drawdown, false)})
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

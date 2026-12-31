@@ -95,6 +95,21 @@ export function classifyPlanModality(
   return 'sem_prazo';
 }
 
+export const DEFAULT_SIMULADOR_REMUNERADO_DAYS = 45;
+export const DEFAULT_SEM_PRAZO_DAYS = 75;
+
+export function getDefaultApprovalDaysForPlan(
+  plan: Pick<PropPlan, 'name' | 'category' | 'maxDays'>,
+): number {
+  if (classifyPlanModality(plan) === 'direto_remunerado') {
+    return DEFAULT_SIMULADOR_REMUNERADO_DAYS;
+  }
+  if (plan.maxDays && plan.maxDays > 0) {
+    return Math.max(1, Math.min(365, Math.round(plan.maxDays)));
+  }
+  return DEFAULT_SEM_PRAZO_DAYS;
+}
+
 export function getModalityLabel(format: Exclude<PlanFormat, 'avaliacao'>): string {
   switch (format) {
     case 'direto_remunerado':

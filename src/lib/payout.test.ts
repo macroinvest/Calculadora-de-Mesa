@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { classifyPlanModality, parsePayoutSummary } from './payout';
+import {
+  classifyPlanModality,
+  getDefaultApprovalDaysForPlan,
+  parsePayoutSummary,
+} from './payout';
 
 describe('parsePayoutSummary e classifyPlanModality (src/lib/payout.ts)', () => {
   it('usa a regra permanente (90%) e destaca 100% por 3 meses como exceção na LVL', () => {
@@ -57,6 +61,33 @@ describe('parsePayoutSummary e classifyPlanModality (src/lib/payout.ts)', () => 
     assert.equal(
       classifyPlanModality({ name: 'Europass 10', category: 'Europass (Direto / Sem Avaliação)', maxDays: null }),
       'direto_remunerado',
+    );
+  });
+
+  it('define o prazo padrão conforme o plano (45d Simulador Remunerado, maxDays Prazo Fixo e 75d Sem Prazo)', () => {
+    assert.equal(
+      getDefaultApprovalDaysForPlan({ name: 'FastTrack Apex', category: 'FastTrack (Sem Avaliação)', maxDays: 90 }),
+      45,
+    );
+    assert.equal(
+      getDefaultApprovalDaysForPlan({ name: 'Start Veloz', category: 'Veloz (Direto / Sem Exame)', maxDays: null }),
+      45,
+    );
+    assert.equal(
+      getDefaultApprovalDaysForPlan({ name: 'Europass 10', category: 'Europass (Direto / Sem Avaliação)', maxDays: null }),
+      45,
+    );
+    assert.equal(
+      getDefaultApprovalDaysForPlan({ name: 'Growth (30 dias)', category: '30 dias', maxDays: 30 }),
+      30,
+    );
+    assert.equal(
+      getDefaultApprovalDaysForPlan({ name: 'Book 4k (60 dias)', category: 'Plus 60 dias', maxDays: 60 }),
+      60,
+    );
+    assert.equal(
+      getDefaultApprovalDaysForPlan({ name: 'Start (Sem Prazo)', category: 'Sem Prazo', maxDays: null }),
+      75,
     );
   });
 });
