@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LogIn, LogOut, Moon, Sun, X } from 'lucide-react';
 import type {
   CalculateResponse,
@@ -29,14 +29,29 @@ import {
 import { formatDateBR, getTodayLocalIso } from './lib/format';
 import { getDefaultApprovalDaysForPlan } from './lib/payout';
 import { useAuth } from './contexts/AuthContext';
-import { ComparatorView } from './components/ComparatorView';
-import { CrossFirmCompareView } from './components/CrossFirmCompareView';
 import { RiskView } from './components/RiskView';
-import { RegulationsView } from './components/RegulationsView';
-import { CatalogView } from './components/CatalogView';
-import { UsersAdminView } from './components/UsersAdminView';
-import { ImportModal } from './components/ImportModal';
-import { PlanEditorModal } from './components/PlanEditorModal';
+
+const ComparatorView = lazy(() =>
+  import('./components/ComparatorView').then((m) => ({ default: m.ComparatorView })),
+);
+const CrossFirmCompareView = lazy(() =>
+  import('./components/CrossFirmCompareView').then((m) => ({ default: m.CrossFirmCompareView })),
+);
+const RegulationsView = lazy(() =>
+  import('./components/RegulationsView').then((m) => ({ default: m.RegulationsView })),
+);
+const CatalogView = lazy(() =>
+  import('./components/CatalogView').then((m) => ({ default: m.CatalogView })),
+);
+const UsersAdminView = lazy(() =>
+  import('./components/UsersAdminView').then((m) => ({ default: m.UsersAdminView })),
+);
+const ImportModal = lazy(() =>
+  import('./components/ImportModal').then((m) => ({ default: m.ImportModal })),
+);
+const PlanEditorModal = lazy(() =>
+  import('./components/PlanEditorModal').then((m) => ({ default: m.PlanEditorModal })),
+);
 
 const STORAGE_KEYS = {
   plans: 'mesalab_plans_v1',
@@ -59,6 +74,22 @@ const ALL_NAV_ITEMS: Array<{ key: TabKey; label: string }> = [
   { key: 'usuarios', label: 'Usuários' },
 ];
 
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or restricted-context errors
+  }
+}
+
 function readJsonStorage<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -66,6 +97,24 @@ function readJsonStorage<T>(key: string, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+function writeJsonStorage(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or restricted-context errors
+  }
+}
+
+function ViewSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-busy="true">
+      <div className="h-32 rounded-xl bg-slate-200 dark:bg-slate-800" />
+      <div className="h-20 rounded-xl bg-slate-200 dark:bg-slate-800" />
+      <div className="h-80 rounded-xl bg-slate-200 dark:bg-slate-800" />
+    </div>
+  );
 }
 
 export default function App() {
@@ -86,16 +135,14 @@ export default function App() {
   const [plans, setPlans] = useState<PropPlan[]>(() =>
     readJsonStorage<PropPlan[]>(STORAGE_KEYS.plans, []),
   );
+  const plansRef = useRef<PropPlan[]>(plans);
+  plansRef.current = plans;
+
   const [profile, setProfile] = useState<TraderProfile>(() => {
     const saved = readJsonStorage<Partial<TraderProfile>>(STORAGE_KEYS.profile, {});
     const today = getTodayLocalIso();
-    let applyV2Defaults = false;
-    try {
-      applyV2Defaults = localStorage.getItem(STORAGE_KEYS.defaultsV2) !== '1';
-      if (applyV2Defaults) localStorage.setItem(STORAGE_KEYS.defaultsV2, '1');
-    } catch {
-      // Ignore storage errors
-    }
+    const applyV2Defaults = readStorage(STORAGE_KEYS.defaultsV2) !== '1';
+    if (applyV2Defaults) writeStorage(STORAGE_KEYS.defaultsV2, '1');
 
     const merged: TraderProfile = {
       ...DEFAULT_TRADER_PROFILE,
@@ -123,7 +170,7 @@ export default function App() {
   );
   const [selectedRiskId, setSelectedRiskId] = useState<string | null>(null);
   const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<string>(
-    () => localStorage.getItem(STORAGE_KEYS.catalogUpdatedAt) || '2026-12-29',
+    () => readStorage(STORAGE_KEYS.catalogUpdatedAt) || '2026-12-29',
   );
   const [dailySync, setDailySync] = useState<DailySyncStatus | null>(null);
   const [firmSources, setFirmSources] = useState<ResearchedFirmSummary[]>([]);
@@ -136,7 +183,7 @@ export default function App() {
   const hasSyncedInitialPlanDays = useRef(false);
 
   const [darkMode, setDarkMode] = useState<boolean>(
-    () => localStorage.getItem(STORAGE_KEYS.theme) === 'dark',
+    () => readStorage(STORAGE_KEYS.theme) === 'dark',
   );
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [editorState, setEditorState] = useState<{ open: boolean; plan: PropPlan | null }>({
@@ -166,30 +213,30 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
-    localStorage.setItem(STORAGE_KEYS.theme, darkMode ? 'dark' : 'light');
+    writeStorage(STORAGE_KEYS.theme, darkMode ? 'dark' : 'light');
   }, [darkMode]);
 
   useEffect(() => {
-    if (plans.length > 0) localStorage.setItem(STORAGE_KEYS.plans, JSON.stringify(plans));
+    if (plans.length > 0) writeJsonStorage(STORAGE_KEYS.plans, plans);
   }, [plans]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
+    writeJsonStorage(STORAGE_KEYS.profile, profile);
   }, [profile]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.compareIds, JSON.stringify(compareIds));
+    writeJsonStorage(STORAGE_KEYS.compareIds, compareIds);
   }, [compareIds]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.catalogUpdatedAt, catalogUpdatedAt);
+    writeStorage(STORAGE_KEYS.catalogUpdatedAt, catalogUpdatedAt);
   }, [catalogUpdatedAt]);
 
   // Load central catalog & daily sync metadata on mount
   useEffect(() => {
     let cancelled = false;
-    const storedSchema = Number(localStorage.getItem(STORAGE_KEYS.catalogSchema) || '1');
-    const isEmpty = plans.length === 0;
+    const storedSchema = Number(readStorage(STORAGE_KEYS.catalogSchema) || '1');
+    const isEmpty = plansRef.current.length === 0;
 
     fetchCatalogApi()
       .then((catalog) => {
@@ -202,7 +249,7 @@ export default function App() {
         if (isEmpty) {
           setPlans(incomingPlans);
           setCatalogUpdatedAt(catalog.updatedAt || getTodayLocalIso());
-          localStorage.setItem(STORAGE_KEYS.catalogSchema, String(incomingSchema));
+          writeStorage(STORAGE_KEYS.catalogSchema, String(incomingSchema));
           setLoadError(null);
         } else if (incomingSchema > storedSchema && incomingPlans.length > 0) {
           setPlans((prev) => {
@@ -213,7 +260,7 @@ export default function App() {
             return [...incomingPlans, ...preservedCustom];
           });
           setCatalogUpdatedAt(catalog.updatedAt || getTodayLocalIso());
-          localStorage.setItem(STORAGE_KEYS.catalogSchema, String(incomingSchema));
+          writeStorage(STORAGE_KEYS.catalogSchema, String(incomingSchema));
         }
       })
       .catch((err) => {
@@ -229,7 +276,6 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const todayIso = useMemo(() => getTodayLocalIso(), []);
@@ -330,25 +376,22 @@ export default function App() {
     setCompareIds(ids.slice(0, 4));
   }, []);
 
-  const handleOpenRisk = useCallback(
-    (id: string) => {
-      const targetPlan = plans.find((p) => p.id === id);
-      const defaultDays = targetPlan ? getDefaultApprovalDaysForPlan(targetPlan) : null;
-      hasSyncedInitialPlanDays.current = true;
-      setSelectedRiskId(id);
-      setProfile((prev) => ({
-        ...prev,
-        preferredContracts: null,
-        preferredOpsPerDay: null,
-        ...(defaultDays !== null
-          ? { approvalDays: defaultDays, startDate: prev.startDate || getTodayLocalIso(), holidays: 0 }
-          : {}),
-      }));
-      setActiveTab('gestao');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    },
-    [plans],
-  );
+  const handleOpenRisk = useCallback((id: string) => {
+    const targetPlan = plansRef.current.find((p) => p.id === id);
+    const defaultDays = targetPlan ? getDefaultApprovalDaysForPlan(targetPlan) : null;
+    hasSyncedInitialPlanDays.current = true;
+    setSelectedRiskId(id);
+    setProfile((prev) => ({
+      ...prev,
+      preferredContracts: null,
+      preferredOpsPerDay: null,
+      ...(defaultDays !== null
+        ? { approvalDays: defaultDays, startDate: prev.startDate || getTodayLocalIso(), holidays: 0 }
+        : {}),
+    }));
+    setActiveTab('gestao');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleSavePlan = useCallback(
     (saved: PropPlan) => {
@@ -363,12 +406,12 @@ export default function App() {
 
   const handleDeletePlan = useCallback(
     (id: string) => {
-      const target = plans.find((p) => p.id === id);
+      const target = plansRef.current.find((p) => p.id === id);
       setPlans((prev) => prev.filter((p) => p.id !== id));
       setCompareIds((prev) => prev.filter((x) => x !== id));
       if (target) showToast(`Plano "${target.firm} — ${target.name}" removido.`);
     },
-    [plans, showToast],
+    [showToast],
   );
 
   const handleApplyImportedDrafts = useCallback(
@@ -379,7 +422,7 @@ export default function App() {
         payoff: Math.min(5, Math.max(0.5, payoff || prev.payoff)),
       }));
       try {
-        const merged = await upsertPlansApi(plans, drafts);
+        const merged = await upsertPlansApi(plansRef.current, drafts);
         setPlans(merged.nextPlans);
         showToast(
           `Importação concluída: ${merged.addedCount} novo(s), ${merged.updatedCount} atualizado(s).`,
@@ -388,13 +431,13 @@ export default function App() {
         showToast(err instanceof Error ? err.message : 'Erro ao aplicar planos importados.');
       }
     },
-    [plans, showToast],
+    [showToast],
   );
 
   const handleApplyCrawledPlans = useCallback(
     async (drafts: ExtractedPlanDraft[]) => {
       try {
-        const merged = await upsertPlansApi(plans, drafts);
+        const merged = await upsertPlansApi(plansRef.current, drafts);
         setPlans(merged.nextPlans);
         showToast(
           `Robô aplicado ao catálogo: ${merged.addedCount} novo(s), ${merged.updatedCount} atualizado(s).`,
@@ -403,7 +446,7 @@ export default function App() {
         showToast(err instanceof Error ? err.message : 'Erro ao aplicar planos do robô.');
       }
     },
-    [plans, showToast],
+    [showToast],
   );
 
   const handleSyncCatalog = useCallback(async () => {
@@ -420,7 +463,7 @@ export default function App() {
     setDailySync(catalog.dailySync ?? null);
     setFirmSources(catalog.firmSources ?? []);
     setCatalogUpdatedAt(catalog.updatedAt || todayIso);
-    localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
+    writeStorage(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
   }, [todayIso]);
 
   const handleRefreshAllFirms = useCallback(async () => {
@@ -429,7 +472,7 @@ export default function App() {
     setDailySync(catalog.dailySync ?? null);
     setFirmSources(catalog.firmSources ?? []);
     setCatalogUpdatedAt(catalog.updatedAt || todayIso);
-    localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
+    writeStorage(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
     const message = catalog.dailySync?.lastMessage || 'Catálogo atualizado.';
     showToast(message);
     return message;
@@ -443,7 +486,7 @@ export default function App() {
       setDailySync(catalog.dailySync ?? null);
       setFirmSources(catalog.firmSources ?? []);
       setCatalogUpdatedAt(catalog.updatedAt || todayIso);
-      localStorage.setItem(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
+      writeStorage(STORAGE_KEYS.catalogSchema, String(catalog.schemaVersion ?? 3));
       showToast('Catálogo padrão restaurado.');
     } catch {
       showToast('Não foi possível restaurar o catálogo padrão.');
@@ -588,11 +631,7 @@ export default function App() {
 
       <main className="flex-1 max-w-[1360px] w-full mx-auto px-3.5 sm:px-6 py-5 sm:py-8">
         {loadingInitial || isWaitingForInitialCalc ? (
-          <div className="space-y-4 animate-pulse" aria-busy="true">
-            <div className="h-32 rounded-xl bg-slate-200 dark:bg-slate-800" />
-            <div className="h-20 rounded-xl bg-slate-200 dark:bg-slate-800" />
-            <div className="h-80 rounded-xl bg-slate-200 dark:bg-slate-800" />
-          </div>
+          <ViewSkeleton />
         ) : loadError || calcError ? (
           <div className="bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900 rounded-xl p-8 text-center space-y-3">
             <p className="text-sm text-red-700 dark:text-red-400">{loadError || calcError}</p>
@@ -618,7 +657,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <>
+          <Suspense fallback={<ViewSkeleton />}>
             {safeActiveTab === 'comparador' && userCanSeeComparator && calcResult && (
               <ComparatorView
                 metricsList={metricsList}
@@ -694,7 +733,7 @@ export default function App() {
                 onNotify={showToast}
               />
             )}
-          </>
+          </Suspense>
         )}
       </main>
 
@@ -733,23 +772,27 @@ export default function App() {
         </div>
       )}
 
-      {userCanImport && (
-        <>
-          <ImportModal
-            open={importModalOpen}
-            onClose={() => setImportModalOpen(false)}
-            existingPlans={plans}
-            profile={profile}
-            onApply={handleApplyImportedDrafts}
-          />
+      {userCanImport && (importModalOpen || editorState.open) && (
+        <Suspense fallback={null}>
+          {importModalOpen && (
+            <ImportModal
+              open={importModalOpen}
+              onClose={() => setImportModalOpen(false)}
+              existingPlans={plans}
+              profile={profile}
+              onApply={handleApplyImportedDrafts}
+            />
+          )}
 
-          <PlanEditorModal
-            open={editorState.open}
-            initialPlan={editorState.plan}
-            onClose={() => setEditorState({ open: false, plan: null })}
-            onSave={handleSavePlan}
-          />
-        </>
+          {editorState.open && (
+            <PlanEditorModal
+              open={editorState.open}
+              initialPlan={editorState.plan}
+              onClose={() => setEditorState({ open: false, plan: null })}
+              onSave={handleSavePlan}
+            />
+          )}
+        </Suspense>
       )}
     </div>
   );

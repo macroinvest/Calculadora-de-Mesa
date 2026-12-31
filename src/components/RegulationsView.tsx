@@ -241,11 +241,9 @@ export function RegulationsView({
   };
 
   const updateRange = (patch: Partial<RegulationRangeFilter>) => {
-    setRange((prev) => {
-      const next: RegulationRangeFilter = { ...prev, ...patch };
-      applyAutoCompare(next, modalityFilter);
-      return next;
-    });
+    const next: RegulationRangeFilter = { ...range, ...patch };
+    setRange(next);
+    applyAutoCompare(next, modalityFilter);
   };
 
   const handleChangeModality = (next: ModalityFilter) => {

@@ -1,27 +1,44 @@
+const BRL_2 = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const BRL_0 = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+const NUM_FORMATTERS = new Map<number, Intl.NumberFormat>();
+
+function getNumberFormatter(decimals: number): Intl.NumberFormat {
+  let fmt = NUM_FORMATTERS.get(decimals);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('pt-BR', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    NUM_FORMATTERS.set(decimals, fmt);
+  }
+  return fmt;
+}
+
 export function formatBRL(value: number | null | undefined, showDecimals = true): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return 'N/I';
-  return value.toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    minimumFractionDigits: showDecimals ? 2 : 0,
-    maximumFractionDigits: showDecimals ? 2 : 0,
-  });
+  return (showDecimals ? BRL_2 : BRL_0).format(value);
 }
 
 export function formatNumber(value: number | null | undefined, decimals = 2): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return 'N/I';
-  return value.toLocaleString('pt-BR', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  return getNumberFormatter(decimals).format(value);
 }
 
 export function formatPct(value: number | null | undefined, decimals = 1): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return 'N/I';
-  return `${value.toLocaleString('pt-BR', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  })}%`;
+  return `${getNumberFormatter(decimals).format(value)}%`;
 }
 
 export function formatPts(value: number | null | undefined, asset: 'WDO' | 'WIN' | 'CUSTOM'): string {

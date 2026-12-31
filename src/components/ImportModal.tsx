@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
 import type { ExtractedPlanDraft, PropPlan, TraderProfile } from '../types';
 import { EXTERNAL_AI_PROMPT, parseImportJsonApi } from '../lib/api';
@@ -41,6 +41,15 @@ export function ImportModal({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -51,8 +60,8 @@ export function ImportModal({
     }
   }, [open, profile.winRatePct, profile.payoff]);
 
-  const addFiles = (files: FileList | File[]) => {
-    const allowed = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, 4 - images.length);
+  const addFiles = useCallback((files: FileList | File[]) => {
+    const allowed = Array.from(files).filter((f) => f.type.startsWith('image/')).slice(0, 4);
     for (const file of allowed) {
       const reader = new FileReader();
       reader.onload = () => {
@@ -76,7 +85,7 @@ export function ImportModal({
       };
       reader.readAsDataURL(file);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!open || mode !== 'auto') return;
@@ -88,7 +97,16 @@ export function ImportModal({
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  });
+  }, [open, mode, addFiles]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -156,7 +174,11 @@ export function ImportModal({
     try {
       await navigator.clipboard.writeText(EXTERNAL_AI_PROMPT);
       setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2000);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedPrompt(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       setError('Não foi possível copiar automaticamente. Selecione e copie o prompt manualmente.');
     }

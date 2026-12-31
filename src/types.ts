@@ -21,13 +21,6 @@ export interface AccessGrantRecord {
   updatedAt?: unknown;
 }
 
-export interface AppConfigRecord {
-  configId: 'global';
-  onlyLvlActive: boolean;
-  updatedByUid: string;
-  updatedAt?: unknown;
-}
-
 export type DrawdownType =
   | 'Estático'
   | 'EOD (Fim do Dia)'

@@ -440,6 +440,9 @@ export function findRecommendedHealthySetup(
     ...Array.from({ length: maxOpsSearch - 6 }, (_, idx) => idx + 7),
   ];
 
+  let fallbackOps: number | null = null;
+  let bestUnderIdeal: HealthySetup | null = null;
+
   for (const ops of opsPriorityOrder) {
     for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
       const candidate = buildSetupForConfig(
@@ -456,31 +459,16 @@ export function findRecommendedHealthySetup(
       if (candidate.ptsPerOpStop >= minIdeal - 1e-9 && candidate.ptsPerOpStop <= ideal + 1e-9) {
         return candidate;
       }
-    }
-  }
-
-  let bestUnderIdeal: HealthySetup | null = null;
-  for (const ops of opsPriorityOrder) {
-    for (let contracts = minContracts; contracts <= maxContracts; contracts += 1) {
-      const candidate = buildSetupForConfig(
-        plan,
-        contracts,
-        ops,
-        dailyTarget,
-        dailyStop,
-        effectiveDays,
-        asset,
-        pointValue,
-        costPerContractRt,
-      );
-      if (candidate.ptsPerOpStop <= ideal + 1e-9) {
+      if (candidate.ptsPerOpStop <= ideal + 1e-9 && (fallbackOps === null || fallbackOps === ops)) {
+        fallbackOps = ops;
         if (!bestUnderIdeal || candidate.ptsPerOpStop > bestUnderIdeal.ptsPerOpStop + 1e-9) {
           bestUnderIdeal = candidate;
         }
       }
     }
-    if (bestUnderIdeal) return bestUnderIdeal;
   }
+
+  if (bestUnderIdeal) return bestUnderIdeal;
 
   return buildSetupForConfig(
     plan,
@@ -1396,7 +1384,7 @@ export function buildOperationalManagementPlan(
   const maxC = Math.max(1, plan.maxContracts || 1);
   const opsPerDay = Math.max(1, activeSetup.opsPerDay);
 
-  const buildHandMetrics = (contracts: number): FullHandScenario => {
+  const buildHandMetrics = (contracts: number): { scenario: FullHandScenario; setup: HealthySetup } => {
     const setup = buildSetupForConfig(
       plan,
       contracts,
@@ -1422,44 +1410,42 @@ export function buildOperationalManagementPlan(
     const denom = contracts * pointValue;
 
     return {
-      available: true,
-      contracts,
-      opsPerDay,
-      dailyCostRt,
-      costPerOpRt,
-      dailyGainGross,
-      dailyLossGross,
-      feesExceedStop,
-      cashPerOpTargetNet,
-      cashPerOpTargetGross,
-      cashPerOpStopNet,
-      cashPerOpStopGross,
-      ptsPerOpTarget: denom > 0 ? cashPerOpTargetGross / denom : 0,
-      ptsPerOpStop: denom > 0 ? cashPerOpStopGross / denom : 0,
-      ddRiskPctPerDay: setup.ddRiskPctPerDay,
-      folegoDays: setup.folegoDays,
+      setup,
+      scenario: {
+        available: true,
+        contracts,
+        opsPerDay,
+        dailyCostRt,
+        costPerOpRt,
+        dailyGainGross,
+        dailyLossGross,
+        feesExceedStop,
+        cashPerOpTargetNet,
+        cashPerOpTargetGross,
+        cashPerOpStopNet,
+        cashPerOpStopGross,
+        ptsPerOpTarget: denom > 0 ? cashPerOpTargetGross / denom : 0,
+        ptsPerOpStop: denom > 0 ? cashPerOpStopGross / denom : 0,
+        ddRiskPctPerDay: setup.ddRiskPctPerDay,
+        folegoDays: setup.folegoDays,
+      },
     };
   };
 
   const contractsNoPartial = Math.max(1, Math.min(maxC, activeSetup.contracts));
-  const noPartial = buildHandMetrics(contractsNoPartial);
+  const noPartialResult = buildHandMetrics(contractsNoPartial);
+  const noPartial = noPartialResult.scenario;
 
   const canPartial = maxC >= 2 && contractsNoPartial >= 2;
   const contractsWithPartial = canPartial ? contractsNoPartial : Math.min(maxC, 2);
-  const withPartialBase = buildHandMetrics(contractsWithPartial);
+  const withPartialResult =
+    contractsWithPartial === contractsNoPartial
+      ? noPartialResult
+      : buildHandMetrics(contractsWithPartial);
+  const withPartialBase = withPartialResult.scenario;
 
   const setupForPartial: HealthySetup = {
-    ...buildSetupForConfig(
-      plan,
-      contractsWithPartial,
-      opsPerDay,
-      withPartialBase.dailyGainGross,
-      withPartialBase.dailyLossGross,
-      effectiveDays,
-      effectiveAsset,
-      pointValue,
-      costPerContractRt,
-    ),
+    ...withPartialResult.setup,
     dailyTarget: withPartialBase.dailyGainGross,
     dailyStop: withPartialBase.dailyLossGross,
     ptsPerOpTarget: withPartialBase.ptsPerOpTarget,

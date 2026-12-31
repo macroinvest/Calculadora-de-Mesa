@@ -64,7 +64,9 @@ export function NumericInput({
       return;
     }
     const clamped = clamp(parsed);
-    onChange(clamped);
+    if (clamped !== value) {
+      onChange(clamped);
+    }
     setDraft(formatInputValue(clamped));
   };
 
@@ -87,7 +89,10 @@ export function NumericInput({
         const withinMin = min === undefined || parsed >= min;
         const withinMax = max === undefined || parsed <= max;
         if (withinMin && withinMax) {
-          onChange(integer ? Math.round(parsed) : parsed);
+          const committed = integer ? Math.round(parsed) : parsed;
+          if (committed !== value) {
+            onChange(committed);
+          }
         }
       }}
       onBlur={() => {
@@ -102,7 +107,9 @@ export function NumericInput({
           const delta = (step ?? 1) * (e.key === 'ArrowUp' ? 1 : -1);
           const base = parseLocaleNumber(draft) ?? value;
           const next = clamp(Number((base + delta).toFixed(4)));
-          onChange(next);
+          if (next !== value) {
+            onChange(next);
+          }
           setDraft(formatInputValue(next));
         }
       }}

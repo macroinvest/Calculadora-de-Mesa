@@ -135,6 +135,13 @@ export function CatalogView({
   const [selectedIndexes, setSelectedIndexes] = useState<Set<number>>(new Set());
 
   const researchedFirms = useMemo(() => {
+    const countByFirmKey = new Map<string, number>();
+    for (const plan of plans) {
+      const key = plan.firm.trim().toLowerCase();
+      if (!key) continue;
+      countByFirmKey.set(key, (countByFirmKey.get(key) ?? 0) + 1);
+    }
+
     const byKey = new Map<string, ResearchedFirmSummary>();
     for (const src of serverFirmSources) {
       byKey.set(src.firm.toLowerCase(), { ...src });
@@ -146,7 +153,7 @@ export function CatalogView({
         firm: plan.firm.trim(),
         plansUrl: plan.sourceUrl?.trim() || '',
         rulesUrl: plan.rulesUrl?.trim() || '',
-        planCount: plans.filter((p) => p.firm.trim().toLowerCase() === key).length,
+        planCount: countByFirmKey.get(key) ?? 1,
         lastUpdatedAt: plan.reviewedAt?.slice(0, 10),
       });
     }

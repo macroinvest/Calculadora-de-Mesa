@@ -53,7 +53,6 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
   updateOnlyLvlActive: (nextValue: boolean) => Promise<void>;
-  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -362,12 +361,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [firebaseUser, userProfile?.role],
   );
 
-  const refreshProfile = useCallback(async () => {
-    if (firebaseUser) {
-      await syncSignedInUser(firebaseUser);
-    }
-  }, [firebaseUser, syncSignedInUser]);
-
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
   const role: UserRole = userProfile?.role ?? 'geral';
@@ -385,7 +378,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle,
       signOutUser,
       updateOnlyLvlActive,
-      refreshProfile,
     }),
     [
       authReady,
@@ -399,7 +391,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle,
       signOutUser,
       updateOnlyLvlActive,
-      refreshProfile,
     ],
   );
 
