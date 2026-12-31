@@ -5,12 +5,33 @@
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --text-xs: 0.8625rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 1.00625rem;
+  --text-sm--line-height: 1.42;
+  --text-base: 1.15rem;
+  --text-base--line-height: 1.48;
+  --text-lg: 1.29375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.4375rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.725rem;
+  --text-2xl--line-height: 1.28;
+  --text-3xl: 2.15625rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.5875rem;
+  --text-4xl--line-height: 1.15;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+  }
+
+  body {
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
   }
 
   h1, h2, h3, .font-display {

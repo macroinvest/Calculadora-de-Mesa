@@ -75,18 +75,18 @@ function VerdictText({ verdict }: { verdict: Verdict }) {
 const STAGE_OPTIONS: Array<{ key: TraderStage; title: string; subtitle: string }> = [
   {
     key: 'estudo',
-    title: 'Em estudo / validação',
-    subtitle: 'Ainda ajustando o operacional. Planos Sem Prazo evitam pressão e custo alto.',
+    title: 'Em estudo',
+    subtitle: 'Ajustando operacional · Sem Prazo reduz pressão e custo.',
   },
   {
     key: 'consistente',
     title: 'Consistente',
-    subtitle: 'Já segue plano e risco. Equilíbrio entre alavancagem, custo e prazo.',
+    subtitle: 'Segue plano e risco · equilíbrio entre margem, custo e prazo.',
   },
   {
     key: 'profissional',
-    title: 'Profissional e lucrativo',
-    subtitle: 'Já gera lucro regular. Simulador Remunerado evita perder tempo na avaliação.',
+    title: 'Profissional',
+    subtitle: 'Lucro regular · Simulador Remunerado acelera saques.',
   },
 ];
 
@@ -365,14 +365,14 @@ export function ComparatorView({
               Como você opera hoje?
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Antes de olhar qualquer mesa, precisamos entender sua realidade atual para recomendar uma alavancagem saudável (regra dos 3×) e o formato ideal para o seu momento.
+              Informe seu perfil atual para calcular a alavancagem segura (regra dos 3×) e o formato ideal.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             <label className="block">
               <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Margem / capital que opera hoje (R$)
+                Capital / margem atual (R$)
               </span>
               <input
                 type="number"
@@ -387,7 +387,7 @@ export function ComparatorView({
                 className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
               <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Usado para calcular seu salto seguro (ideal ~3×).
+                Base p/ salto seguro (~3×).
               </span>
             </label>
 
@@ -522,14 +522,14 @@ export function ComparatorView({
               O que você busca na mesa proprietária?
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Defina seu prazo confortável, quantos contratos pretende operar e o retorno mensal desejado. Validamos automaticamente se os números fazem sentido juntos.
+              Defina prazo, contratos e meta mensal — validamos a coerência automaticamente.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <label className="block">
               <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Prazo p/ aprovação (dias úteis)
+                Prazo (dias úteis)
               </span>
               <NumericInput
                 min={5}
@@ -542,7 +542,7 @@ export function ComparatorView({
                 className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
               <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Ex.: 22 dias úteis ≈ 1 mês de pregões.
+                22d úteis ≈ 1 mês.
               </span>
             </label>
 
@@ -729,7 +729,7 @@ export function ComparatorView({
               </div>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cada ponto representa uma mesa do catálogo: <strong className="text-slate-700 dark:text-slate-300">{inRangeList.length} dentro da faixa</strong>, {belowRangeCount} abaixo e {aboveRangeCount} acima (evitando saltos excessivos).
+              Catálogo: <strong className="text-slate-700 dark:text-slate-300">{inRangeList.length} na faixa</strong> · {belowRangeCount} abaixo · {aboveRangeCount} acima.
             </p>
           </div>
 
@@ -758,7 +758,7 @@ export function ComparatorView({
                 Critério de ordenação
               </div>
               <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                No próximo passo mostramos os planos <strong>do melhor para o pior</strong>, priorizando quanto de <strong>margem você recebe por cada R$ 1 pago</strong>, risco diário saudável e aderência ao seu momento.
+                Do melhor ao pior por <strong>margem por R$ 1 pago</strong>, risco diário saudável e aderência ao perfil.
               </p>
             </div>
           </div>
@@ -853,7 +853,7 @@ export function ComparatorView({
                     {recommendation.plan.firm} — {recommendation.plan.name}
                   </h1>
                   <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {recommendation.verdictReasons.join(' · ')}. Confira sempre as letras miúdas do regulamento oficial antes de concluir a compra.
+                    {recommendation.verdictReasons.join(' · ')}. Confira o regulamento oficial antes da compra.
                   </p>
                 </div>
 
@@ -909,26 +909,26 @@ export function ComparatorView({
                   Comparação lado a lado ({compared.length}/4 planos)
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Marque até 4 planos na tabela abaixo para destacar o vencedor em cada critério.
+                  Marque até 4 planos abaixo para destacar o melhor em cada critério.
                 </p>
               </div>
             </div>
 
             {compared.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                Selecione até 4 planos na tabela abaixo usando a caixa de comparação.
+                Selecione até 4 planos na tabela abaixo.
               </div>
             ) : (
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                <div className="md:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
-                  Deslize lateralmente para comparar os planos →
+                <div className="md:hidden px-3 py-1.5 text-[12.5px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                  Deslize para comparar →
                 </div>
                 <div className="overflow-x-auto table-scroll">
-                  <table className="w-full text-sm border-collapse min-w-[680px]">
+                  <table className="w-full text-sm border-collapse min-w-[740px]">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                         <th className="text-left py-3 px-4 font-medium text-xs text-slate-500 dark:text-slate-400 w-52">
-                          Critério de decisão
+                          Critério
                         </th>
                         {compared.map((c) => {
                           const isIdealCol = c.plan.id === curated.ideal?.plan.id;
@@ -945,12 +945,12 @@ export function ComparatorView({
                                     {c.plan.name}
                                   </div>
                                   {isIdealCol && (
-                                    <div className="text-[11px] font-medium text-teal-700 dark:text-teal-400 mt-0.5">
+                                    <div className="text-[12.5px] font-medium text-teal-700 dark:text-teal-400 mt-0.5">
                                       Plano ideal
                                     </div>
                                   )}
                                   {!isIdealCol && isClosestCol && (
-                                    <div className="text-[11px] font-medium text-indigo-700 dark:text-indigo-400 mt-0.5">
+                                    <div className="text-[12.5px] font-medium text-indigo-700 dark:text-indigo-400 mt-0.5">
                                       Valor próximo ({formatFeeDelta(closestDiff ?? null)})
                                     </div>
                                   )}
@@ -995,7 +995,7 @@ export function ComparatorView({
                                 </span>
                               )}
                               {c.activationFee > 0 && (
-                                <span className="block text-[11px] font-sans font-normal text-amber-700 dark:text-amber-400">
+                                <span className="block text-[12.5px] font-sans font-normal text-amber-700 dark:text-amber-400">
                                   incl. ativação {formatBRL(c.activationFee, false)}
                                 </span>
                               )}
@@ -1262,8 +1262,7 @@ export function ComparatorView({
             {rangeFilterMode === 'curated' && curated.ideal && metricsList.length > curated.combined.length && (
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-lg border border-teal-200 dark:border-teal-900/60 bg-teal-50/60 dark:bg-teal-950/25 text-xs text-teal-950 dark:text-teal-200">
                 <span>
-                  <strong>Seleção focada:</strong> seu plano ideal ({formatBRL(curated.ideal.totalFee ?? curated.ideal.plan.fee)}) + os{' '}
-                  {curated.closestByFee.length} planos com valor de investimento mais próximo para comparar direto.
+                  <strong>Seleção focada:</strong> plano ideal ({formatBRL(curated.ideal.totalFee ?? curated.ideal.plan.fee)}) + {curated.closestByFee.length} mais próximos em valor.
                 </span>
                 <button
                   type="button"
@@ -1313,11 +1312,11 @@ export function ComparatorView({
                 </div>
               ) : (
                 <>
-                  <div className="lg:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
-                    Deslize lateralmente para ver todas as colunas →
+                  <div className="lg:hidden px-3 py-1.5 text-[12.5px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                    Deslize para ver todas as colunas →
                   </div>
                   <div className="overflow-x-auto table-scroll">
-                    <table className="w-full text-sm border-collapse min-w-[1040px]">
+                    <table className="w-full text-sm border-collapse min-w-[1120px]">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
                         <th className="py-3 px-2 text-center w-11">Comp.</th>
@@ -1381,7 +1380,7 @@ export function ComparatorView({
                                     .filter(Boolean)
                                     .join(' · ')}
                                 </div>
-                                <div className="text-[11px] pl-6 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                                <div className="text-[12.5px] pl-6 mt-0.5 flex flex-wrap items-center gap-x-1.5">
                                   {isIdealRow ? (
                                     <span className="font-medium text-teal-700 dark:text-teal-400">
                                       Plano ideal
@@ -1421,7 +1420,7 @@ export function ComparatorView({
                                 {formatBRL(m.totalFee ?? m.plan.fee)}
                               </div>
                               {m.activationFee > 0 && (
-                                <div className="text-[11px] font-sans text-amber-700 dark:text-amber-400">
+                                <div className="text-[12.5px] font-sans text-amber-700 dark:text-amber-400">
                                   incl. ativ. {formatBRL(m.activationFee, false)}
                                 </div>
                               )}

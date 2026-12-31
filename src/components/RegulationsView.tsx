@@ -303,12 +303,12 @@ export function RegulationsView({
                 {formatBRL(effectivePrice)}
               </div>
               {activationFee > 0 && (
-                <div className="text-[11px] text-amber-700 dark:text-amber-400">
+                <div className="text-[12.5px] text-amber-700 dark:text-amber-400">
                   incl. ativação {formatBRL(activationFee, false)}
                 </div>
               )}
               {hasPromo && range.priceBasis === 'current' && fullPrice !== null && (
-                <div className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                <div className="text-[12.5px] text-emerald-700 dark:text-emerald-400">
                   <span className="line-through text-slate-400 font-mono">
                     {formatBRL(fullPrice)}
                   </span>
@@ -536,8 +536,8 @@ export function RegulationsView({
                 <div>Sem limite fixo na Fase 1</div>
               )}
               {varies && (
-                <div className="text-[11px] text-amber-700 dark:text-amber-400">
-                  varia conforme a fase (veja acima)
+                <div className="text-[12.5px] text-amber-700 dark:text-amber-400">
+                  varia por fase (acima)
                 </div>
               )}
             </div>
@@ -682,7 +682,7 @@ export function RegulationsView({
             <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
               {title}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{subtitle}</div>
+            <div className="text-[12.5px] text-slate-500 dark:text-slate-400">{subtitle}</div>
           </td>
         </tr>
         {items.map(({ row, allEqual }) => (
@@ -699,7 +699,7 @@ export function RegulationsView({
                 <span>{row.label}</span>
                 {comparedPlans.length >= 2 && (
                   <span
-                    className={`inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    className={`inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[11.5px] font-medium ${
                       allEqual
                         ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
@@ -732,7 +732,7 @@ export function RegulationsView({
           Regulamentos de todas as mesas ({firms.length} mesas · {allPlans.length} planos)
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-          Entenda primeiro o que vale para todas as mesas, compare lado a lado exatamente o que é igual e o que muda entre planos de empresas distintas e confira as pegadinhas antes de comprar.
+          Regras comuns, comparação lado a lado entre planos e pegadinhas por fase antes de comprar.
         </p>
       </section>
 
@@ -743,7 +743,7 @@ export function RegulationsView({
             1. Regras comuns a todas as mesas
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Condições básicas que se repetem praticamente em qualquer mesa proprietária — atenção especial ao que elimina sua conta mesmo estando positivo.
+            Condições padrão do mercado — atenção ao que elimina a conta mesmo positivo.
           </p>
         </div>
 
@@ -760,7 +760,7 @@ export function RegulationsView({
                     {rule.title}
                   </h3>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium whitespace-nowrap shrink-0 ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11.5px] font-medium whitespace-nowrap shrink-0 ${
                       isElimination
                         ? 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300'
                         : 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
@@ -791,7 +791,7 @@ export function RegulationsView({
               2. Comparador lado a lado de regulamentos ({comparedPlans.length}/5 planos)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Compare até 5 planos lado a lado (1 por mesa por padrão) filtrando por preço de compra, meta de aprovação, alavancagem (DD ÷ Preço) e modalidade. Linhas verdes são iguais; linhas âmbar mostram o que muda.
+              Até 5 planos por preço, meta, alavancagem e modalidade. Verde = igual; âmbar = difere.
             </p>
           </div>
 
@@ -832,7 +832,7 @@ export function RegulationsView({
                 <div
                   role="group"
                   aria-label="Base de preço para filtro"
-                  className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px]"
+                  className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[12.5px]"
                 >
                   {(
                     [
@@ -887,7 +887,7 @@ export function RegulationsView({
                       key={preset.label}
                       type="button"
                       onClick={() => updateRange({ minPrice: preset.min, maxPrice: preset.max })}
-                      className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2 py-1 text-[12.5px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         active
                           ? 'bg-teal-700 text-white dark:bg-teal-600'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -906,7 +906,7 @@ export function RegulationsView({
                 <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                   Faixa de meta de aprovação (R$)
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[12.5px] text-slate-500 dark:text-slate-400">
                   {selectablePlans.length} planos · {selectableFirmsCount}{' '}
                   {selectableFirmsCount === 1 ? 'mesa' : 'mesas'}
                 </span>
@@ -943,7 +943,7 @@ export function RegulationsView({
                       key={preset.label}
                       type="button"
                       onClick={() => updateRange({ minTarget: preset.min, maxTarget: preset.max })}
-                      className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2 py-1 text-[12.5px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         active
                           ? 'bg-teal-700 text-white dark:bg-teal-600'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -962,7 +962,7 @@ export function RegulationsView({
                 <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                   Alavancagem (DD ÷ Preço)
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[12.5px] text-slate-500 dark:text-slate-400">
                   Mínimo ≥ X
                 </span>
               </div>
@@ -986,7 +986,7 @@ export function RegulationsView({
                       key={preset.label}
                       type="button"
                       onClick={() => updateRange({ minLeverage: preset.value })}
-                      className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-2 py-1 text-[12.5px] font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                         active
                           ? 'bg-teal-700 text-white dark:bg-teal-600'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
@@ -1061,11 +1061,11 @@ export function RegulationsView({
             </div>
           ) : (
             <>
-              <div className="lg:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
-                Deslize lateralmente para comparar os planos →
+              <div className="lg:hidden px-3 py-1.5 text-[12.5px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                Deslize para comparar →
               </div>
               <div className="overflow-x-auto table-scroll">
-                <table className="w-full text-sm border-collapse min-w-[1060px]">
+                <table className="w-full text-sm border-collapse min-w-[1140px]">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50">
                     <th className="py-3 px-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 w-44 align-top">
@@ -1078,10 +1078,10 @@ export function RegulationsView({
                       return (
                         <th
                           key={plan.id}
-                          className="py-3 px-3 text-left align-top min-w-[180px]"
+                          className="py-3 px-3 text-left align-top min-w-[190px]"
                         >
                           <div className="flex items-start justify-between gap-2 mb-1.5">
-                            <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                            <span className="text-[12.5px] font-semibold text-teal-700 dark:text-teal-400">
                               {plan.firm}
                             </span>
                             {comparedPlans.length > 2 && (
@@ -1125,22 +1125,22 @@ export function RegulationsView({
                     })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs sm:text-[13px]">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs sm:text-[15px]">
                   {renderSectionRows(
                     'Para aprovar e sacar',
-                    'Meta, prazo, dias mínimos, consistência, repasse e condições de retirada.',
+                    'Meta, prazo, dias mín., consistência, repasse e saque.',
                     approvalRows,
                     comparedPlans.length + 1,
                   )}
                   {renderSectionRows(
                     'Regras por fase (Avaliação → Simulador / Incubadora → Conta Real)',
-                    'O limite de perda diário, a consistência e o direito a saque mudam de acordo com a etapa em que você está.',
+                    'Perda diária, consistência e saque mudam por etapa.',
                     phaseRows,
                     comparedPlans.length + 1,
                   )}
                   {renderSectionRows(
                     'Regras que eliminam e pegadinhas',
-                    'Limites de perda, contratos (WIN/WDO), zeragem, plataforma e exceções importantes de cada plano.',
+                    'Limites de perda, contratos, zeragem, plataforma e exceções.',
                     eliminationRows,
                     comparedPlans.length + 1,
                   )}
@@ -1150,7 +1150,7 @@ export function RegulationsView({
                         colSpan={comparedPlans.length + 1}
                         className="py-8 px-4 text-center text-sm text-emerald-700 dark:text-emerald-400"
                       >
-                        Os planos selecionados possuem regras idênticas nos campos cadastrados. Desmarque “Mostrar apenas o que difere” para ver tudo.
+                        Regras idênticas nos planos selecionados. Desmarque “Mostrar apenas o que difere”.
                       </td>
                     </tr>
                   )}
@@ -1170,7 +1170,7 @@ export function RegulationsView({
               3. Matriz completa por fase de cada mesa ({FIRM_RULE_PROFILES.length} mesas)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Cada etapa (Avaliação → Simulador Remunerado / Incubadora → Conta Real) detalhada com o que está confirmado na página oficial e o que exige leitura do termo individual. Revisado em <strong>29/12/2026</strong>.
+              Avaliação → Simulador/Incubadora → Conta Real: itens confirmados e itens do termo. Revisado em <strong>29/12/2026</strong>.
             </p>
           </div>
 
@@ -1208,25 +1208,25 @@ export function RegulationsView({
         </div>
 
         {/* Verification legend */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
-          <span className="font-medium text-slate-700 dark:text-slate-300">Status de auditoria:</span>
+        <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-slate-600 dark:text-slate-400">
+          <span className="font-medium text-slate-700 dark:text-slate-300">Auditoria:</span>
           <span className="inline-flex items-center gap-1">
             <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 font-medium">
               Confirmado
             </span>
-            verificado na página oficial
+            site oficial
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 font-medium">
               Parcial
             </span>
-            há variações por linha/plano
+            varia por plano
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200 font-medium">
               Confirmar no termo
             </span>
-            valor individual no contrato/PDF
+            contrato/PDF
           </span>
         </div>
 
@@ -1247,7 +1247,7 @@ export function RegulationsView({
                         {profile.firm}
                       </h3>
                       {profile.dailyLossVariesByPhase && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[12.5px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                           <AlertTriangle className="w-3 h-3" aria-hidden="true" />
                           Perda diária muda por fase
                         </span>
@@ -1297,19 +1297,19 @@ export function RegulationsView({
                             <div className="font-semibold text-slate-900 dark:text-slate-100">
                               {ph.name}
                             </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                               {ph.environment}
                             </div>
                           </div>
                           <span
-                            className={`inline-flex shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium whitespace-nowrap ${vBadge.className}`}
+                            className={`inline-flex shrink-0 px-1.5 py-0.5 rounded text-[11.5px] font-medium whitespace-nowrap ${vBadge.className}`}
                           >
                             {vBadge.label}
                           </span>
                         </div>
 
                         <div className="space-y-1">
-                          <div className={`font-semibold text-[11px] ${dBadge.className}`}>
+                          <div className={`font-semibold text-[12.5px] ${dBadge.className}`}>
                             Perda diária: {dBadge.label}
                           </div>
                           <p className="text-slate-700 dark:text-slate-300 leading-snug">
@@ -1319,7 +1319,7 @@ export function RegulationsView({
 
                         <div className="grid grid-cols-1 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800">
                           <div>
-                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                            <span className="text-[11.5px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
                               Perda total / corte
                             </span>
                             <span className="text-slate-700 dark:text-slate-300 leading-snug">
@@ -1327,7 +1327,7 @@ export function RegulationsView({
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                            <span className="text-[11.5px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
                               Consistência
                             </span>
                             <span className="text-slate-700 dark:text-slate-300 leading-snug">
@@ -1335,7 +1335,7 @@ export function RegulationsView({
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                            <span className="text-[11.5px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
                               Contratos
                             </span>
                             <span className="text-slate-700 dark:text-slate-300 leading-snug">
@@ -1343,7 +1343,7 @@ export function RegulationsView({
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                            <span className="text-[11.5px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
                               Ciclo / dias mín.
                             </span>
                             <span className="text-slate-700 dark:text-slate-300 leading-snug">
@@ -1351,7 +1351,7 @@ export function RegulationsView({
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
+                            <span className="text-[11.5px] uppercase tracking-wider text-slate-500 dark:text-slate-400 block font-medium">
                               Repasse / saque
                             </span>
                             <span className="text-slate-700 dark:text-slate-300 leading-snug">
@@ -1361,7 +1361,7 @@ export function RegulationsView({
                         </div>
 
                         {ph.sourceNote && (
-                          <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug pt-1 border-t border-slate-100 dark:border-slate-800">
+                          <div className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug pt-1 border-t border-slate-100 dark:border-slate-800">
                             {ph.sourceNote}
                           </div>
                         )}
@@ -1372,7 +1372,7 @@ export function RegulationsView({
 
                 {/* 3-phase breakdown table — desktop */}
                 <div className="hidden md:block overflow-x-auto table-scroll rounded-lg border border-slate-200 dark:border-slate-800">
-                  <table className="w-full text-xs border-collapse min-w-[920px]">
+                  <table className="w-full text-xs border-collapse min-w-[1000px]">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-left text-slate-600 dark:text-slate-300">
                         <th className="py-2.5 px-3 font-semibold w-[17%]">Fase / Ambiente</th>
@@ -1393,12 +1393,12 @@ export function RegulationsView({
                               <div className="font-semibold text-slate-900 dark:text-slate-100">
                                 {ph.name}
                               </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                                 {ph.environment}
                               </div>
                             </td>
                             <td className="py-3 px-3 space-y-1 leading-snug">
-                              <div className={`font-semibold text-[11px] ${dBadge.className}`}>
+                              <div className={`font-semibold text-[12.5px] ${dBadge.className}`}>
                                 {dBadge.label}
                               </div>
                               <div className="text-slate-700 dark:text-slate-300">{ph.dailyLoss}</div>
@@ -1416,11 +1416,11 @@ export function RegulationsView({
                             </td>
                             <td className="py-3 px-3 space-y-1">
                               <span
-                                className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium whitespace-nowrap ${vBadge.className}`}
+                                className={`inline-flex px-1.5 py-0.5 rounded text-[11.5px] font-medium whitespace-nowrap ${vBadge.className}`}
                               >
                                 {vBadge.label}
                               </span>
-                              <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                              <div className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">
                                 {ph.sourceNote}
                               </div>
                             </td>
@@ -1436,7 +1436,7 @@ export function RegulationsView({
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 block">Repasse padrão / exceção</span>
                     <span className="font-semibold text-slate-900 dark:text-slate-100 block">{profile.basePayout}</span>
-                    <span className="text-[11px] text-amber-700 dark:text-amber-400">{profile.payoutException}</span>
+                    <span className="text-[12.5px] text-amber-700 dark:text-amber-400">{profile.payoutException}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 block">Inatividade</span>
@@ -1445,7 +1445,7 @@ export function RegulationsView({
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 block">Ativação & CPF</span>
                     <span className="text-slate-800 dark:text-slate-200 block leading-snug">{profile.activationDeadline}</span>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">{profile.maxAccountsPerCpf}</span>
+                    <span className="text-[12.5px] text-slate-500 dark:text-slate-400">{profile.maxAccountsPerCpf}</span>
                   </div>
                   <div>
                     <span className="text-slate-500 dark:text-slate-400 block">Imposto / Nota Fiscal</span>
@@ -1475,7 +1475,7 @@ export function RegulationsView({
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                    <p className="text-[12.5px] text-slate-500 dark:text-slate-400 pt-1">
                       Plataforma: {profile.platformRule}
                     </p>
                   </div>
@@ -1486,7 +1486,7 @@ export function RegulationsView({
         </div>
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Aviso de transparência: regulamentos de mesas proprietárias mudam com frequência (especialmente em Conta Real e campanhas promocionais). Sempre confira o PDF/termo oficial vigente antes de comprar ou ativar sua conta.
+          Aviso: regulamentos mudam com frequência (especialmente em Conta Real e promoções). Confira sempre o termo oficial antes de comprar.
         </p>
       </section>
 
@@ -1498,7 +1498,7 @@ export function RegulationsView({
               4. Todos os planos e alertas ({filteredPlans.length} de {allPlans.length})
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Marque as caixas para enviar até 5 planos para o comparador lado a lado acima.
+              Marque até 5 planos para comparar acima.
             </p>
           </div>
 
@@ -1593,11 +1593,11 @@ export function RegulationsView({
                           <div className="font-semibold text-sm text-slate-900 dark:text-slate-100 leading-snug">
                             {p.firm} — {p.name}
                           </div>
-                          <div className="text-[11px] font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                          <div className="text-[12.5px] font-mono tabular-nums text-slate-700 dark:text-slate-300">
                             Compra {formatBRL(effectivePrice)}
                             {activationFee > 0 ? ` (ativ. ${formatBRL(activationFee, false)})` : ''} · Meta {formatBRL(p.target, false)}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                             {getModalityLabel(classifyPlanModality(p))} · {getPlanContractBreakdown(p)}
                             {p.closeTime ? ` · Zeragem ${p.closeTime}` : ''}
                           </div>
@@ -1606,7 +1606,7 @@ export function RegulationsView({
 
                       <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-100 dark:border-slate-800/80">
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Drawdown</span>
+                          <span className="text-[11.5px] text-slate-500 dark:text-slate-400 block">Drawdown</span>
                           <span
                             className={`inline-flex items-center gap-1 font-medium ${
                               isTrailing
@@ -1626,30 +1626,30 @@ export function RegulationsView({
                           </div>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Stop diário</span>
+                          <span className="text-[11.5px] text-slate-500 dark:text-slate-400 block">Stop diário</span>
                           <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                             {p.dailyStop ? formatBRL(p.dailyStop, false) : 'S/ fixo F1'}
                           </div>
                           {getFirmRuleProfile(p.firm)?.dailyLossVariesByPhase && (
-                            <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                            <div className="text-[11.5px] text-amber-700 dark:text-amber-400">
                               varia p/ fase
                             </div>
                           )}
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Prazo / Mín.</span>
+                          <span className="text-[11.5px] text-slate-500 dark:text-slate-400 block">Prazo / Mín.</span>
                           <div className="text-slate-800 dark:text-slate-200">
                             {p.maxDays ? `Até ${p.maxDays}d` : 'Sem prazo'} · Mín. {p.minDays ? `${p.minDays}d` : 'N/I'}
                           </div>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Repasse</span>
+                          <span className="text-[11.5px] text-slate-500 dark:text-slate-400 block">Repasse</span>
                           <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                             {payout.headline}
                           </div>
                         </div>
                         <div className="col-span-2 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Consistência</span>
+                          <span className="text-[11.5px] text-slate-500 dark:text-slate-400 block">Consistência</span>
                           <div className="text-slate-700 dark:text-slate-300 leading-snug">
                             {p.consistencyRule || 'Confirmar'}
                           </div>
@@ -1657,7 +1657,7 @@ export function RegulationsView({
                       </div>
 
                       {traps.length > 0 && (
-                        <ul className="space-y-0.5 text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
+                        <ul className="space-y-0.5 text-[12.5px] text-amber-800 dark:text-amber-300 leading-snug">
                           {traps.slice(0, 3).map((flag, i) => (
                             <li key={i} className="flex items-start gap-1">
                               <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
@@ -1672,7 +1672,7 @@ export function RegulationsView({
                         </ul>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-1 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 pt-1 text-[12.5px]">
                         <span className="text-slate-500 dark:text-slate-400">
                           Rev. {formatDateBR(p.reviewedAt)}
                         </span>
@@ -1723,7 +1723,7 @@ export function RegulationsView({
 
               {/* Desktop table */}
               <div className="hidden lg:block overflow-x-auto table-scroll">
-                <table className="w-full text-sm border-collapse min-w-[1120px]">
+                <table className="w-full text-sm border-collapse min-w-[1200px]">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-3 text-center w-10">
@@ -1775,13 +1775,13 @@ export function RegulationsView({
                               todayIso,
                             );
                             return (
-                              <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5">
+                              <div className="text-[12.5px] text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5">
                                 Compra {formatBRL(effectivePrice)}
                                 {activationFee > 0 ? ` (incl. ativ. ${formatBRL(activationFee, false)})` : ''} · Meta {formatBRL(p.target, false)}
                               </div>
                             );
                           })()}
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                             {getModalityLabel(classifyPlanModality(p))} · Limite {getPlanContractBreakdown(p)}
                             {p.closeTime ? ` · Zeragem ${p.closeTime}` : ''}
                           </div>
@@ -1810,7 +1810,7 @@ export function RegulationsView({
                         <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
                           <div>{p.dailyStop ? formatBRL(p.dailyStop, false) : 'S/ fixo F1'}</div>
                           {getFirmRuleProfile(p.firm)?.dailyLossVariesByPhase && (
-                            <div className="text-[10px] font-sans text-amber-700 dark:text-amber-400 whitespace-nowrap">
+                            <div className="text-[11.5px] font-sans text-amber-700 dark:text-amber-400 whitespace-nowrap">
                               varia p/ fase
                             </div>
                           )}
@@ -1822,7 +1822,7 @@ export function RegulationsView({
 
                         <td className="py-3 px-3 text-slate-700 dark:text-slate-300">
                           <div>{p.maxDays ? `Até ${p.maxDays} dias` : 'Sem prazo'}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                             Mín.: {p.minDays ? `${p.minDays} dias` : 'N/I'}
                           </div>
                         </td>
@@ -1833,7 +1833,7 @@ export function RegulationsView({
                           </div>
                           {payout.exceptionNote && (
                             <div
-                              className={`text-[11px] leading-snug ${
+                              className={`text-[12.5px] leading-snug ${
                                 payout.isPromoException || payout.isConditional
                                   ? 'text-amber-700 dark:text-amber-400'
                                   : 'text-slate-500 dark:text-slate-400'
@@ -1842,17 +1842,17 @@ export function RegulationsView({
                               {payout.exceptionNote}
                             </div>
                           )}
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400 mt-0.5">
                             {p.payoutDays || 'Prazo saque N/I'}
                           </div>
                         </td>
 
                         <td className="py-3 px-3 max-w-[270px] space-y-1">
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                             Revisado em {formatDateBR(p.reviewedAt)}
                           </div>
                           {traps.length > 0 ? (
-                            <ul className="space-y-0.5 text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
+                            <ul className="space-y-0.5 text-[12.5px] text-amber-800 dark:text-amber-300 leading-snug">
                               {traps.slice(0, 4).map((flag, i) => (
                                 <li key={i} className="flex items-start gap-1">
                                   <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" aria-hidden="true" />
@@ -1866,7 +1866,7 @@ export function RegulationsView({
                               )}
                             </ul>
                           ) : (
-                            <span className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                            <span className="text-[12.5px] text-emerald-700 dark:text-emerald-400">
                               Sem alertas específicos
                             </span>
                           )}

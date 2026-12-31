@@ -296,7 +296,7 @@ export function UsersAdminView({
             Gestão de usuários e acessos
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Controle quem acessa Mesa Ideal, Comparador, Regulamentos e Catálogo e defina a visibilidade das mesas.
+            Controle permissões por aba e a visibilidade das mesas.
           </p>
         </div>
 
@@ -345,8 +345,8 @@ export function UsersAdminView({
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
               {onlyLvlActive
-                ? `Modo atual: exibindo apenas a LVL Trading (${lvlPlansCount} planos) nas abas Mesa Ideal e Gestão. Na aba Comparador todas as mesas (${totalPlansCount} planos) permanecem disponíveis para comparação.`
-                : `Modo expandido: todas as mesas (${totalPlansCount} planos) estão visíveis para Administrador e Perfil específico em todas as abas. O Perfil geral continua restrito exclusivamente à Gestão com a LVL.`}
+                ? `Apenas LVL (${lvlPlansCount} planos) em Mesa Ideal e Gestão; Comparador exibe todas (${totalPlansCount}).`
+                : `Todas as mesas (${totalPlansCount} planos) liberadas para Admin e Perfil específico. Perfil geral segue apenas com LVL na Gestão.`}
             </p>
           </div>
 
@@ -389,7 +389,7 @@ export function UsersAdminView({
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Libere um e-mail Google como Administrador ou Perfil específico antes mesmo do primeiro acesso. Se a conta já existir, o perfil é atualizado na hora.
+            Libere e-mails Google antes do primeiro login (contas existentes atualizam na hora).
           </p>
         </div>
 

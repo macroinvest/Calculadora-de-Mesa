@@ -9,11 +9,11 @@ interface ProjectionChartProps {
 }
 
 const CHART_WIDTH = 760;
-const CHART_HEIGHT = 270;
-const PAD_L = 92;
+const CHART_HEIGHT = 276;
+const PAD_L = 108;
 const PAD_R = 24;
 const PAD_T = 22;
-const PAD_B = 34;
+const PAD_B = 36;
 const PLOT_W = CHART_WIDTH - PAD_L - PAD_R;
 const PLOT_H = CHART_HEIGHT - PAD_T - PAD_B;
 
@@ -109,7 +109,7 @@ export const ProjectionChart = memo(function ProjectionChart({
   if (!chart) {
     return (
       <div className="h-64 flex items-center justify-center text-sm text-slate-500 dark:text-slate-400">
-        Defina pelo menos 1 dia útil válido para visualizar a projeção.
+        Informe ao menos 1 dia útil para ver a projeção.
       </div>
     );
   }
@@ -127,11 +127,11 @@ export const ProjectionChart = memo(function ProjectionChart({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3 h-0.5 bg-emerald-600 dark:bg-emerald-400 border-t border-dashed border-emerald-600" />
-            Otimista (+8% acerto)
+            Otimista (+8%)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3 h-0.5 bg-amber-600 dark:bg-amber-400" />
-            Conservador (−12% acerto)
+            Conservador (−12%)
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block w-3 h-0.5 border-t border-dashed border-slate-500" />
@@ -139,8 +139,8 @@ export const ProjectionChart = memo(function ProjectionChart({
           </span>
         </div>
         {activePoint && (
-          <div className="text-[11px] sm:text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200 leading-snug">
-            Dia {activePoint.day}: Base {formatBRL(activePoint.base, false)} · Otim {formatBRL(activePoint.optimistic, false)} · Cons {formatBRL(activePoint.conservative, false)}
+          <div className="text-[12.5px] sm:text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200 leading-snug">
+            D{activePoint.day}: Base {formatBRL(activePoint.base, false)} · Otim {formatBRL(activePoint.optimistic, false)} · Cons {formatBRL(activePoint.conservative, false)}
           </div>
         )}
       </div>
@@ -168,7 +168,7 @@ export const ProjectionChart = memo(function ProjectionChart({
                 x={PAD_L - 8}
                 y={tick.y + 4}
                 textAnchor="end"
-                className="fill-slate-500 dark:fill-slate-400 text-[15px] sm:text-[10px] font-mono tabular-nums"
+                className="fill-slate-500 dark:fill-slate-400 text-[17px] sm:text-[11.5px] font-mono tabular-nums"
               >
                 {formatBRL(tick.value, false)}
               </text>
@@ -240,7 +240,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               x={tick.x}
               y={CHART_HEIGHT - 10}
               textAnchor="middle"
-              className="fill-slate-500 dark:fill-slate-400 text-[15px] sm:text-[10px] font-mono tabular-nums"
+              className="fill-slate-500 dark:fill-slate-400 text-[17px] sm:text-[11.5px] font-mono tabular-nums"
             >
               D{tick.day}
             </text>

@@ -543,7 +543,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab(getDefaultTabForRole(role))}
-            className="font-display text-[15px] sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer truncate"
+            className="font-display text-[17px] sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer truncate"
           >
             Calculadora de Mesa
           </button>
@@ -576,7 +576,7 @@ export default function App() {
                   <span className="text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[140px] truncate">
                     {userProfile?.displayName || firebaseUser.email}
                   </span>
-                  <span className="text-[11px] text-teal-700 dark:text-teal-400 font-medium">
+                  <span className="text-[12.5px] text-teal-700 dark:text-teal-400 font-medium">
                     {getRoleLabel(role)}
                   </span>
                 </div>
@@ -759,7 +759,7 @@ export default function App() {
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <div>
-            Calculadora de Mesa · Catálogo revisado em {formatDateBR(catalogUpdatedAt)} · Confirme cupons e regulamentos no site oficial antes de comprar.
+            Calculadora de Mesa · Rev. {formatDateBR(catalogUpdatedAt)} · Confirme cupons e regras no site oficial.
           </div>
           <button
             type="button"

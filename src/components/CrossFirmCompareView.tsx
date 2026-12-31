@@ -260,7 +260,7 @@ export function CrossFirmCompareView({
             Comparar mesas distintas
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            Cruze planos de todas as mesas cadastradas filtrando pelo tamanho da meta e/ou valor de compra atual (já considerando preços promocionais e cupons vigentes).
+            Compare planos entre mesas por meta, preço atual (com promoções/cupons) e alavancagem.
           </p>
         </div>
 
@@ -289,7 +289,7 @@ export function CrossFirmCompareView({
                 Tamanho da meta (R$)
               </h2>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Faixa de meta geral do plano
+                Meta geral
               </span>
             </div>
 
@@ -537,8 +537,8 @@ export function CrossFirmCompareView({
               })}
             </div>
 
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-              Ex.: ≥ 10x exige Stop Máx. (DD) pelo menos 10 vezes maior que o valor pago.
+            <p className="text-[12.5px] text-slate-500 dark:text-slate-400 leading-snug">
+              Ex.: ≥ 10x exige DD ≥ 10× o valor pago.
             </p>
           </div>
         </div>
@@ -659,17 +659,17 @@ export function CrossFirmCompareView({
       ) : matchedPlans.length === 0 ? (
         <section className="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-10 text-center space-y-3">
           <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-            Nenhum plano encontrado nessa combinação de filtros
+            Nenhum plano encontrado
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
-            Amplie a faixa de meta ou o valor de compra máximo para comparar mais opções entre as mesas disponíveis.
+            Amplie a meta, o preço máximo ou a alavancagem para ver mais opções.
           </p>
           <button
             type="button"
             onClick={resetAllFilters}
             className="px-4 py-2 text-sm font-medium rounded-lg bg-teal-700 text-white hover:bg-teal-800 transition-colors cursor-pointer"
           >
-            Limpar filtros e ver todas as mesas
+            Limpar filtros
           </button>
         </section>
       ) : (
@@ -736,8 +736,8 @@ export function CrossFirmCompareView({
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {isCustomMatrix
-                    ? 'Você escolheu planos manualmente na lista abaixo. Valores em destaque verde indicam o melhor desempenho na linha.'
-                    : 'Destaca automaticamente o plano mais competitivo de cada mesa dentro do filtro. Marque caixas na tabela abaixo para montar outra combinação.'}
+                    ? 'Seleção manual (verde = melhor na linha).'
+                    : 'Melhor plano por mesa (verde = melhor na linha). Marque caixas abaixo para personalizar.'}
                 </p>
               </div>
               {isCustomMatrix && (
@@ -746,17 +746,17 @@ export function CrossFirmCompareView({
                   onClick={() => setSelectedIds([])}
                   className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  Voltar ao melhor de cada mesa
+                  Voltar ao melhor por mesa
                 </button>
               )}
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-              <div className="md:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
-                Deslize lateralmente para comparar as mesas →
+              <div className="md:hidden px-3 py-1.5 text-[12.5px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                Deslize para comparar →
               </div>
               <div className="overflow-x-auto table-scroll">
-                <table className="w-full text-sm border-collapse min-w-[720px]">
+                <table className="w-full text-sm border-collapse min-w-[780px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
                       <th className="text-left py-3 px-4 font-medium text-xs text-slate-500 dark:text-slate-400 w-48">
@@ -765,7 +765,7 @@ export function CrossFirmCompareView({
                       {matrixItems.map((item) => {
                         const { plan, planFormatLabel } = item.metrics;
                         return (
-                          <th key={plan.id} className="text-left py-3 px-4 align-top min-w-[175px]">
+                          <th key={plan.id} className="text-left py-3 px-4 align-top min-w-[185px]">
                             <div className="flex items-start justify-between gap-2">
                               <div>
                                 <div className="text-xs font-semibold text-teal-700 dark:text-teal-400">
@@ -774,7 +774,7 @@ export function CrossFirmCompareView({
                                 <div className="font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                                   {plan.name}
                                 </div>
-                                <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                                <div className="text-[12.5px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
                                   {planFormatLabel}
                                 </div>
                               </div>
@@ -817,12 +817,12 @@ export function CrossFirmCompareView({
                               {formatBRL(item.effectivePrice)}
                             </div>
                             {item.activationFee > 0 && (
-                              <div className="text-[11px] font-sans text-amber-700 dark:text-amber-400 mt-0.5">
+                              <div className="text-[12.5px] font-sans text-amber-700 dark:text-amber-400 mt-0.5">
                                 incl. ativação {formatBRL(item.activationFee, false)}
                               </div>
                             )}
                             {item.hasPromo && item.fullPrice !== null && item.savingsPct !== null && (
-                              <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 mt-0.5">
+                              <div className="text-[12.5px] font-sans text-slate-500 dark:text-slate-400 mt-0.5">
                                 <span className="line-through font-mono">
                                   {formatBRL(item.fullPrice)}
                                 </span>{' '}
@@ -831,7 +831,7 @@ export function CrossFirmCompareView({
                               </div>
                             )}
                             {item.hasPromo && item.savingsPct === null && plan.coupon && (
-                              <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 mt-0.5">
+                              <div className="text-[12.5px] font-sans text-slate-500 dark:text-slate-400 mt-0.5">
                                 Cupom {plan.coupon}
                               </div>
                             )}
@@ -861,7 +861,7 @@ export function CrossFirmCompareView({
                           <div className="font-mono tabular-nums text-slate-900 dark:text-slate-100">
                             {formatBRL(item.metrics.plan.drawdown, false)}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                             {item.metrics.plan.ddType}
                           </div>
                         </td>
@@ -927,10 +927,10 @@ export function CrossFirmCompareView({
                                 Meta ÷ Stop Máx. (DD)
                               </div>
                               <p>
-                                Mostra quanto você precisa ganhar para cada R$ 1,00 de limite de perda.
+                                Quanto ganhar para cada R$ 1 de stop máximo.
                               </p>
                               <p>
-                                <strong className="text-emerald-700 dark:text-emerald-400">&lt; 1,00x</strong>: stop maior que a meta (mais folga para aprovar).
+                                <strong className="text-emerald-700 dark:text-emerald-400">&lt; 1,00x</strong>: stop maior que a meta (mais folga).
                               </p>
                               <p>
                                 <strong className="text-amber-700 dark:text-amber-400">&gt; 1,00x</strong>: meta maior que o stop (mais exigente).
@@ -979,7 +979,7 @@ export function CrossFirmCompareView({
                             </div>
                             {payout.exceptionNote && (
                               <div
-                                className={`text-[11px] leading-snug mt-0.5 ${
+                                className={`text-[12.5px] leading-snug mt-0.5 ${
                                   payout.isPromoException || payout.isConditional
                                     ? 'text-amber-700 dark:text-amber-400'
                                     : 'text-slate-500 dark:text-slate-400'
@@ -1000,19 +1000,19 @@ export function CrossFirmCompareView({
                           <InfoTip label="Como o veredito é calculado">
                             <div className="space-y-1">
                               <div className="font-semibold text-slate-900 dark:text-slate-100">
-                                Critério do veredito (nota 0–100)
+                                Critério do veredito (0–100)
                               </div>
                               <p>
-                                Avalia alavancagem (DD ÷ preço), relação Meta/Stop, compatibilidade com seu capital e perfil, fôlego de stops, saúde da gestão, tipo de drawdown, repasse, prazo, consistência e taxa de ativação.
+                                Pondera DD ÷ preço, Meta/Stop, fôlego, saúde da gestão, drawdown, repasse, prazo, consistência e ativação.
                               </p>
                               <p>
-                                <strong className="text-emerald-700 dark:text-emerald-400">Vale a Pena</strong>: nota ≥ 72, sem Trailing Intradiário e gestão não pesada.
+                                <strong className="text-emerald-700 dark:text-emerald-400">Vale a Pena</strong>: ≥ 72, sem Trailing Intradiário e gestão sadias/moderadas.
                               </p>
                               <p>
-                                <strong className="text-amber-700 dark:text-amber-400">Avaliar</strong>: nota entre 50 e 71 (ou preço pendente).
+                                <strong className="text-amber-700 dark:text-amber-400">Avaliar</strong>: 50 a 71 (ou preço pendente).
                               </p>
                               <p>
-                                <strong className="text-red-700 dark:text-red-400">Arriscado</strong>: nota &lt; 50, Trailing Intradiário ou gestão pesada.
+                                <strong className="text-red-700 dark:text-red-400">Arriscado</strong>: &lt; 50, Trailing Intradiário ou gestão pesada.
                               </p>
                             </div>
                           </InfoTip>
@@ -1068,16 +1068,16 @@ export function CrossFirmCompareView({
                 Todos os planos compatíveis ({matchedPlans.length})
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Marque até 5 planos para personalizar a matriz acima ou clique em Detalhes para ver regras e gestão diária.
+                Marque até 5 planos para comparar acima ou abra Detalhes.
               </p>
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-              <div className="lg:hidden px-3 py-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
-                Deslize lateralmente para ver todas as colunas →
+              <div className="lg:hidden px-3 py-1.5 text-[12.5px] text-slate-500 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800">
+                Deslize para ver todas as colunas →
               </div>
               <div className="overflow-x-auto table-scroll">
-                <table className="w-full text-sm border-collapse min-w-[920px]">
+                <table className="w-full text-sm border-collapse min-w-[1000px]">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400">
                       <th className="py-3 px-3 text-center w-10">
@@ -1137,12 +1137,12 @@ export function CrossFirmCompareView({
                                 {formatBRL(item.effectivePrice)}
                               </div>
                               {item.activationFee > 0 && (
-                                <div className="text-[11px] font-sans text-amber-700 dark:text-amber-400">
+                                <div className="text-[12.5px] font-sans text-amber-700 dark:text-amber-400">
                                   incl. ativação {formatBRL(item.activationFee, false)}
                                 </div>
                               )}
                               {item.hasPromo && (
-                                <div className="text-[11px] font-sans text-emerald-700 dark:text-emerald-400">
+                                <div className="text-[12.5px] font-sans text-emerald-700 dark:text-emerald-400">
                                   {item.fullPrice !== null && item.savingsPct !== null ? (
                                     <>
                                       <span className="line-through text-slate-400 font-mono">
@@ -1166,7 +1166,7 @@ export function CrossFirmCompareView({
                               <div className="text-slate-900 dark:text-slate-100">
                                 {formatBRL(plan.drawdown, false)}
                               </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <div className="text-[12.5px] text-slate-500 dark:text-slate-400">
                                 Meta/DD {formatNumber(item.metrics.targetToDdRatio, 2)}x
                               </div>
                             </td>
@@ -1181,7 +1181,7 @@ export function CrossFirmCompareView({
                               <div className="text-slate-900 dark:text-slate-100">
                                 até {plan.maxContracts} ct
                               </div>
-                              <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400">
+                              <div className="text-[12.5px] font-sans text-slate-500 dark:text-slate-400">
                                 {plan.maxDays ? `Prazo ${plan.maxDays}d` : 'Sem prazo'}
                               </div>
                             </td>
@@ -1195,14 +1195,14 @@ export function CrossFirmCompareView({
                                       {payout.headline}
                                     </div>
                                     {(payout.isPromoException || payout.isConditional) && (
-                                      <div className="text-[10px] font-sans text-amber-700 dark:text-amber-400">
+                                      <div className="text-[11.5px] font-sans text-amber-700 dark:text-amber-400">
                                         {payout.isPromoException ? 'exceção promo' : 'condicional'}
                                       </div>
                                     )}
                                   </>
                                 );
                               })()}
-                              <div className="text-[11px] font-sans">
+                              <div className="text-[12.5px] font-sans">
                                 <VerdictLabel verdict={verdict} />
                               </div>
                             </td>
@@ -1281,8 +1281,8 @@ export function CrossFirmCompareView({
                                       </div>
                                       <div className="text-slate-600 dark:text-slate-300">
                                         {item.hasPromo && item.savingsAmount !== null
-                                          ? `Economia atual de ${formatBRL(item.savingsAmount)} sobre a tabela (${formatBRL(item.fullPrice)}).`
-                                          : 'Valor de tabela vigente sem cupom extra informado.'}
+                                          ? `Economia de ${formatBRL(item.savingsAmount)} (tabela ${formatBRL(item.fullPrice)}).`
+                                          : 'Preço de tabela (sem cupom extra).'}
                                       </div>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-2">

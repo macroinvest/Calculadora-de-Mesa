@@ -425,7 +425,7 @@ export function CatalogView({
           Catálogo central e robô de atualização
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Acompanhe as mesas já pesquisadas, atualize preços e regulamentos em 1 clique ou cadastre uma nova mesa usando apenas 2 links.
+          Gerencie mesas pesquisadas, atualize preços/regras em 1 clique ou cadastre via 2 links.
         </p>
       </div>
 
@@ -451,7 +451,7 @@ export function CatalogView({
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {dailySync?.lastMessage ||
-                'O servidor agenda automaticamente a revisão diária dos planos e regulamentos cadastrados.'}
+                'Revisão diária automática de planos e regulamentos no servidor.'}
             </p>
             <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1">
               <span>Última revisão: {formatDateBR(dailySync?.lastRunAt?.slice(0, 10) || catalogUpdatedAt)}</span>
@@ -505,7 +505,7 @@ export function CatalogView({
               Mesas já pesquisadas ({researchedFirms.length})
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Clique em <span className="font-medium text-slate-800 dark:text-slate-200">Atualizar</span> para o robô revisitar os links da mesa e buscar novos preços, cupons e regras.
+              Clique em <span className="font-medium text-slate-800 dark:text-slate-200">Atualizar</span> para rebuscar preços, cupons e regras.
             </p>
           </div>
           <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -761,7 +761,7 @@ export function CatalogView({
               <h2>Robô coletor da mesa (2 URLs)</h2>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Pesquise uma nova mesa ou ajuste os 2 endereços antes de atualizar. Quando a URL 2 é um hub de regulamentos (ex.: <span className="font-mono text-xs">/regulamento</span>), o robô segue até 2 sub-regulamentos automaticamente (como Avaliação e FastTrack). Sites com abas em JavaScript podem não expor todos os preços no HTML — se faltar alguma aba, use <strong>Importar por print ou texto</strong>.
+              Cole os 2 links para coletar planos e até 2 sub-regulamentos. Se alguma aba exigir JS, use <strong>Importar por print ou texto</strong>.
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -809,7 +809,7 @@ export function CatalogView({
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Página com os planos, preços, cupons, meta de ganho e stop máximo.
+                Página com planos, preços, cupons, meta e stop máximo.
               </p>
             </div>
 
@@ -829,7 +829,7 @@ export function CatalogView({
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
               />
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Regras, drawdown, consistência, notícias e saque (se vazio, o robô tenta localizar no site).
+                Regras, DD, consistência, notícias e saque (vazio = busca automática).
               </p>
             </div>
           </div>
@@ -877,7 +877,7 @@ export function CatalogView({
           <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-300 flex items-center gap-3">
             <Loader2 className="w-4 h-4 animate-spin text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
             <span>
-              Acessando os links oficiais, seguindo páginas internas de planos/regras e estruturando os valores encontrados. Isso costuma levar de 5 a 20 segundos.
+              Coletando planos e regulamentos nos links oficiais (5–20s)...
             </span>
           </div>
         )}
@@ -940,7 +940,7 @@ export function CatalogView({
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                    <span className="font-mono text-[12.5px] text-slate-500 dark:text-slate-400 shrink-0">
                       {page.ok
                         ? `${Math.max(1, Math.round(page.chars / 1000))}k car.`
                         : 'Fallback IA'}
@@ -972,7 +972,7 @@ export function CatalogView({
                   Revisar planos encontrados ({crawledDrafts.length})
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Marque os planos que deseja gravar. Planos já existentes no catálogo serão atualizados sem duplicar.
+                  Marque para gravar (planos existentes atualizam sem duplicar).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1051,7 +1051,7 @@ export function CatalogView({
                           <div className="font-semibold text-slate-900 dark:text-slate-100">
                             {draft.firm} — {draft.name}
                           </div>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-slate-500 dark:text-slate-400">
                             <span
                               className={
                                 isExisting
@@ -1070,12 +1070,12 @@ export function CatalogView({
                             {formatBRL(draft.fee)}
                           </div>
                           {draft.feeFull && draft.fee && draft.feeFull > draft.fee && (
-                            <div className="text-[11px] line-through text-slate-400">
+                            <div className="text-[12.5px] line-through text-slate-400">
                               {formatBRL(draft.feeFull)}
                             </div>
                           )}
                           {draft.coupon && (
-                            <div className="text-[11px] text-teal-700 dark:text-teal-300">
+                            <div className="text-[12.5px] text-teal-700 dark:text-teal-300">
                               Cupom: {draft.coupon}
                             </div>
                           )}
@@ -1092,7 +1092,7 @@ export function CatalogView({
                           <div className="text-slate-800 dark:text-slate-200">
                             {draft.ddType ?? 'A Confirmar'}
                           </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          <div className="text-[12.5px] text-slate-500 dark:text-slate-400 font-mono">
                             Até {draft.maxContracts ?? 10} ct · Repasse {draft.payoutPct ?? 90}%
                           </div>
                         </td>
@@ -1101,7 +1101,7 @@ export function CatalogView({
                             {rulesSummary || 'Regras básicas preenchidas'}
                           </div>
                           {draft.redFlags && draft.redFlags.length > 0 && (
-                            <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                            <div className="mt-1 text-[12.5px] text-amber-700 dark:text-amber-400">
                               Alertas: {draft.redFlags.slice(0, 2).join('; ')}
                             </div>
                           )}
@@ -1123,8 +1123,7 @@ export function CatalogView({
               Atualizar do catálogo online
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Busca as últimas promoções e regras publicadas em <span className="font-mono text-xs">planos.json</span> (atualizado em{' '}
-              <span className="font-mono text-xs">{formatDateBR(catalogUpdatedAt)}</span>). Atualiza planos existentes sem apagar sua assertividade.
+              Recarrega <span className="font-mono text-xs">planos.json</span> (<span className="font-mono text-xs">{formatDateBR(catalogUpdatedAt)}</span>) preservando seu perfil.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -1153,7 +1152,7 @@ export function CatalogView({
               Backup pessoal e publicação
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              Exporte <span className="font-mono text-xs">planos.json</span> após rodar o robô para publicar no seu repositório, ou salve um backup completo com suas configurações.
+              Exporte <span className="font-mono text-xs">planos.json</span> para publicação ou salve backup completo.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -1196,10 +1195,10 @@ export function CatalogView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Fluxo recomendado para manter promoções sempre em dia
+              Fluxo de atualização
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sem precisar reescrever o app quando uma mesa altera cupom ou regulamento.
+              Atualize cupons e regras sem alterar código.
             </p>
           </div>
           <button
@@ -1215,19 +1214,19 @@ export function CatalogView({
           <li className="space-y-1">
             <div className="font-semibold text-slate-900 dark:text-slate-100">01. Robô de 2 links</div>
             <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-              Cole apenas a URL dos planos e a URL dos regulamentos (ou clique numa mesa já salva) para o robô coletar preços, cupons e regras.
+              Cole URL de planos e regulamentos para coletar preços, cupons e regras.
             </p>
           </li>
           <li className="space-y-1">
             <div className="font-semibold text-slate-900 dark:text-slate-100">02. Revisão sem duplicar</div>
             <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-              Confira os planos extraídos e aplique ao catálogo: planos existentes são atualizados com a nova data de revisão preservando seu perfil.
+              Aplique os selecionados: existentes atualizam preservando seu perfil.
             </p>
           </li>
           <li className="space-y-1">
             <div className="font-semibold text-slate-900 dark:text-slate-100">03. Publicação em 1 clique</div>
             <p className="text-slate-600 dark:text-slate-400 text-xs leading-relaxed">
-              Baixe o <span className="font-mono">planos.json</span> atualizado para compartilhar o catálogo renovado com todos os usuários.
+              Exporte <span className="font-mono">planos.json</span> para atualizar todos os usuários.
             </p>
           </li>
         </ol>
