@@ -167,7 +167,7 @@ export function ComparatorView({
   );
 
   const getRangeTag = (plan: PropPlan): { label: string; tone: 'ideal' | 'low' | 'high' | 'extreme' } => {
-    if (profile.currentCapital && profile.currentCapital > 0 && plan.drawdown > profile.currentCapital * 8) {
+    if (profile.currentCapital && profile.currentCapital > 0 && plan.drawdown > profile.currentCapital * 6) {
       return { label: 'Salto excessivo', tone: 'extreme' };
     }
     if (plan.drawdown >= leverageRange.minDrawdown && plan.drawdown <= leverageRange.maxDrawdown) {

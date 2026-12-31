@@ -2,7 +2,6 @@ import { memo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
-  Calendar,
   CheckCircle2,
   HelpCircle,
   Info,
@@ -177,7 +176,6 @@ export const RiskView = memo(function RiskView({
   const ideal = metrics.setup;
   const active = metrics.activeSetup;
   const maxC = metrics.plan.maxContracts || 1;
-  const idealContractsPct = (ideal.contracts / maxC) * 100;
   const activeContractsPct = (active.contracts / maxC) * 100;
   const isCustomContracts = active.contracts !== ideal.contracts;
   const isCustomOps = mgmt.opsPerDay !== ideal.opsPerDay;
@@ -263,33 +261,19 @@ export const RiskView = memo(function RiskView({
   return (
     <div className="space-y-8">
       {/* Header & Plan Picker (starts with the Comparator's ideal plan) */}
-      <section className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-              Gestão do plano
-            </h1>
-            {isRecommendedPlan && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-md bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
-                <Sparkles className="w-3 h-3" aria-hidden="true" />
-                {canSeeComparator && hasPassedMesaIdeal
-                  ? 'Plano indicado em Mesa Ideal'
-                  : 'Plano indicado'}
-              </span>
-            )}
-          </div>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            <strong className="text-slate-900 dark:text-slate-100">
-              {metrics.plan.firm} — {metrics.plan.name}
-            </strong>{' '}
-            · Meta {formatBRL(metrics.plan.target, false)} · Stop Máx.{' '}
-            {formatBRL(metrics.plan.drawdown, false)} · Investimento{' '}
-            {formatBRL(metrics.totalFee ?? metrics.plan.fee)}
-            {metrics.activationFee > 0
-              ? ` (incl. ativação ${formatBRL(metrics.activationFee, false)})`
-              : ''}{' '}
-            · Limite da mesa: {maxC} ct.
-          </p>
+      <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            Gestão do plano
+          </h1>
+          {isRecommendedPlan && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-md bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              {canSeeComparator && hasPassedMesaIdeal
+                ? 'Plano indicado em Mesa Ideal'
+                : 'Plano indicado'}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-2.5 w-full lg:w-auto shrink-0">
@@ -363,17 +347,11 @@ export const RiskView = memo(function RiskView({
         aria-label="Configuração operacional"
         className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Parâmetros</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ajuste sua estatística, prazo e início — o limite da mesa ({maxC} contratos) fica separado.
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-teal-800 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 px-2.5 py-1 rounded-md font-mono tabular-nums">
-            <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            Meta em {metrics.effectiveDays}d úteis (de {metrics.totalBusinessDays}d B3 · -10%)
-          </span>
+        <div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Parâmetros</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Ajuste sua estatística, prazo e início — o limite da mesa ({maxC} contratos) fica separado.
+          </p>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 items-end">
@@ -570,13 +548,8 @@ export const RiskView = memo(function RiskView({
               Período ({formatDateBR(calendarSummary.startDate)} a {formatDateBR(calendarSummary.endDate)}):
             </strong>{' '}
             <strong className="font-mono text-teal-800 dark:text-teal-300">
-              {calendarSummary.businessDays} dias úteis na B3
-            </strong>{' '}
-            → meta em{' '}
-            <strong className="font-mono text-teal-800 dark:text-teal-300">
-              {metrics.effectiveDays} dias úteis
-            </strong>{' '}
-            (folga de {metrics.bufferBusinessDays}d / 10%)
+              {calendarSummary.businessDays} dias úteis de operação na B3
+            </strong>
             {calendarSummary.holidays.length > 0 ? (
               <>
                 {' '}· Feriados B3 descontados ({calendarSummary.holidays.length}):{' '}
@@ -694,6 +667,28 @@ export const RiskView = memo(function RiskView({
           )}
         </div>
 
+        {/* Risk Status Legend */}
+        <div
+          aria-label="Legenda dos níveis de risco da gestão"
+          className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-400"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" aria-hidden="true" />
+            <strong className="font-semibold text-emerald-800 dark:text-emerald-300">Sadio:</strong>
+            <span>gestão tranquila e equilibrada</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0" aria-hidden="true" />
+            <strong className="font-semibold text-amber-800 dark:text-amber-300">Atenção:</strong>
+            <span>opere com cuidado redobrado</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-red-600 dark:bg-red-400 shrink-0" aria-hidden="true" />
+            <strong className="font-semibold text-red-800 dark:text-red-300">Pesado:</strong>
+            <span>não opere nessa gestão</span>
+          </span>
+        </div>
+
         {/* Dynamic Contract (% of limit around ideal) & Centered Ops/day Controls */}
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
@@ -705,10 +700,10 @@ export const RiskView = memo(function RiskView({
                 {!isNegativeExpectancy && (
                   <span className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px] text-teal-800 dark:text-teal-300">
                     <span className="font-semibold">
-                      ★ Ideal: {ideal.contracts} ct ({formatCompactPct(idealContractsPct)})
+                      ★ Ideal: {ideal.contracts} ct
                     </span>
                     <span className="hidden sm:inline font-sans text-slate-500 dark:text-slate-400">
-                      · 9%–11% da meta÷100
+                      · 9%–11% de risco sobre o capital
                     </span>
                     {isCustomContracts ? (
                       <button
@@ -853,6 +848,12 @@ export const RiskView = memo(function RiskView({
             </div>
           </div>
 
+          {!isNegativeExpectancy && scenarioAlerts.length === 0 && (
+            <p className="text-[11px] font-medium rounded-lg px-3 py-2 border text-emerald-800 dark:text-emerald-300 bg-emerald-50/75 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60">
+              <strong>Sadio:</strong> Gestão tranquila e equilibrada — contratos, alvo, stop, operações por dia e custos dentro dos parâmetros recomendados para este plano.
+            </p>
+          )}
+
           {scenarioAlerts.map((alert, idx) => (
             <p
               key={`${alert.title}-${idx}`}
@@ -899,8 +900,35 @@ export const RiskView = memo(function RiskView({
         </section>
       )}
 
-      {/* 3. 4 Balanced KPI Cards (ideal contracts/ops integrated into the selector above) */}
-      <section aria-label="Resumo diário e mão atual" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      {/* 3. Selected Plan Summary Strip + 4 Balanced KPI Cards */}
+      <div className="space-y-3">
+        <div
+          aria-label="Resumo do plano selecionado"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400"
+        >
+          <strong className="text-slate-900 dark:text-slate-100 whitespace-nowrap">
+            {metrics.plan.firm} — {metrics.plan.name}
+          </strong>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">
+            Meta <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatBRL(metrics.plan.target, false)}</strong>
+          </span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">
+            Stop Máx. <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatBRL(metrics.plan.drawdown, false)}</strong>
+          </span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">
+            Investimento <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{formatBRL(metrics.totalFee ?? metrics.plan.fee)}</strong>
+            {metrics.activationFee > 0 ? ` (incl. ativação ${formatBRL(metrics.activationFee, false)})` : ''}
+          </span>
+          <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+          <span className="whitespace-nowrap">
+            Limite da mesa: <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">{maxC} ct</strong>
+          </span>
+        </div>
+
+        <section aria-label="Resumo diário e mão atual" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex sm:block items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs text-slate-500 dark:text-slate-400">Meta do dia (na tela)</div>
@@ -996,6 +1024,7 @@ export const RiskView = memo(function RiskView({
           </div>
         </div>
       </section>
+      </div>
 
       {/* 4. Per-Operation Management Table + Practical Explainer */}
       <div className="space-y-4">
@@ -1460,15 +1489,15 @@ export const RiskView = memo(function RiskView({
         </section>
       </div>
 
-      {/* Scenarios Table: Low Contracts vs Firm Limit */}
+      {/* Curva de risco */}
       <section className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-              Cenários: poucos contratos vs. limite da mesa
+              Curva de risco
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Clique em um cenário para testá-lo acima ou no ícone{' '}
+              Clique em uma linha para testá-la acima ou no ícone{' '}
               <AlertCircle className="inline w-3.5 h-3.5 align-[-2px] text-slate-400" aria-hidden="true" />{' '}
               de cada coluna para ver como o número é calculado.
             </p>
@@ -1827,7 +1856,7 @@ export const RiskView = memo(function RiskView({
                 Checklist de saúde do plano
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Mesmas regras dos cenários e da tabela por operação ({active.contracts} ct · {active.opsPerDay} op/d).
+                Mesmas regras da curva de risco e da tabela por operação ({active.contracts} ct · {active.opsPerDay} op/d).
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">

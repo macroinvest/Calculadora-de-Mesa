@@ -869,13 +869,13 @@ export function computePlanFit(
     };
   }
 
-  if (capitalRatio !== null && capitalRatio > 8) {
+  if (capitalRatio !== null && capitalRatio > 6) {
     return {
       label: 'Salto excessivo',
       isSimilar: false,
       projectedMonthlyNet,
       capitalRatio,
-      reason: `Margem ${capitalRatio.toFixed(1).replace('.', ',')}x acima do seu capital (ideal ~3x)`,
+      reason: `Margem ${capitalRatio.toFixed(1).replace('.', ',')}x acima do seu capital (ideal 2,5× a 3,5×)`,
     };
   }
 
@@ -909,10 +909,10 @@ export function computePlanFit(
     }
   }
 
-  const capitalOk = capitalRatio === null || (capitalRatio >= 1.2 && capitalRatio <= 5.5);
+  const capitalOk = capitalRatio === null || (capitalRatio >= 1.2 && capitalRatio <= 4.0);
 
   if (contractsOk && incomeOk && capitalOk) {
-    const idealCapital = capitalRatio === null ? true : capitalRatio >= 1.5 && capitalRatio <= 4.5;
+    const idealCapital = capitalRatio === null ? true : capitalRatio >= 1.5 && capitalRatio <= 3.5;
     const tightIncome =
       incomeGoal && incomeGoal > 0 ? Math.abs(projectedMonthlyNet / incomeGoal - 1) <= 0.35 : true;
     const tightCt =
@@ -934,7 +934,7 @@ export function computePlanFit(
     };
   }
 
-  if (incomeDir === 'high' || contractsDir === 'high' || (capitalRatio !== null && capitalRatio > 5.5)) {
+  if (incomeDir === 'high' || contractsDir === 'high' || (capitalRatio !== null && capitalRatio > 4.0)) {
     return {
       label: 'Acima do porte',
       isSimilar: false,
@@ -1101,14 +1101,14 @@ export function evaluatePlan(
     if (profile.currentCapital && profile.currentCapital > 0) {
       const capRatio = plan.drawdown / profile.currentCapital;
       const fmtCap = capRatio.toFixed(1).replace('.', ',');
-      if (capRatio >= 1.5 && capRatio <= 4.5) {
+      if (capRatio >= 1.5 && capRatio <= 3.5) {
         score += 10;
         reasons.push(`Margem ideal (${fmtCap}x do seu capital)`);
-      } else if (capRatio > 8) {
+      } else if (capRatio > 6) {
         score -= 14;
         reasons.push(`Salto excessivo (${fmtCap}x do seu capital)`);
-      } else if (capRatio > 4.5) {
-        score -= 4;
+      } else if (capRatio > 3.5) {
+        score -= 6;
         reasons.push(`Salto acima do ideal (${fmtCap}x)`);
       }
     }
@@ -1273,9 +1273,9 @@ export function computeRecommendedLeverageRange(
 
   const cap = profile.currentCapital;
   if (cap && cap > 0) {
-    const minMult = profile.traderStage === 'estudo' ? 1.5 : profile.traderStage === 'profissional' ? 3.0 : 2.5;
-    const idealMult = profile.traderStage === 'estudo' ? 2.5 : profile.traderStage === 'profissional' ? 3.5 : 3.0;
-    const maxMult = profile.traderStage === 'estudo' ? 3.5 : 4.5;
+    const minMult = profile.traderStage === 'estudo' ? 1.5 : 2.5;
+    const idealMult = profile.traderStage === 'estudo' ? 2.5 : 3.0;
+    const maxMult = profile.traderStage === 'estudo' ? 3.0 : 3.5;
 
     const minDrawdown = roundToStep(cap * minMult, 500);
     const idealDrawdown = roundToStep(cap * idealMult, 500);
@@ -1289,7 +1289,7 @@ export function computeRecommendedLeverageRange(
       basisLabel: `Baseado na sua margem atual (R$ ${cap.toLocaleString('pt-BR')})`,
       multiplierLabel: `${minMult.toFixed(1).replace('.', ',')}× a ${maxMult.toFixed(1).replace('.', ',')}× o seu capital`,
       explanation:
-        'Alavancar cerca de 3× o que você já opera hoje amplia seu potencial financeiro sem gerar o salto emocional de pegar uma mesa gigante.',
+        'Alavancar entre 2,5× e 3,5× (ideal ~3×) o capital que você já opera hoje amplia seu potencial financeiro sem gerar o salto emocional de pegar uma mesa grande demais.',
       recommendedFormat,
       recommendedFormatLabel,
       formatExplanation,

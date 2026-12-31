@@ -16,6 +16,7 @@ import {
   computeSingleStopBreachScenario,
   computeExactDailyTargets,
   computeIdealContractRangeForTarget,
+  computeRecommendedLeverageRange,
   computeTargetBusinessDaysWithBuffer,
   computeWorkspaceEvaluation,
   detectProfileIncoherence,
@@ -736,5 +737,45 @@ describe('Motor de cálculo backend (server/calc.ts)', () => {
     assert.equal(hasCompletedMesaIdeal(profileWithCapital), true);
     const resWithCapital = computeWorkspaceEvaluation(catalog, profileWithCapital, null, '2026-12-31');
     assert.equal(resWithCapital.recommendedPlanId, 'lvl-start');
+  });
+
+  it('limita a faixa ideal de alavancagem entre 2,5x e 3,5x o capital (e 1,5x–3,0x em estudo)', () => {
+    const r3k = computeRecommendedLeverageRange({
+      ...DEFAULT_TRADER_PROFILE,
+      currentCapital: 3000,
+      traderStage: 'consistente',
+    });
+    assert.equal(r3k.minDrawdown, 7500);
+    assert.equal(r3k.idealDrawdown, 9000);
+    assert.equal(r3k.maxDrawdown, 10500);
+    assert.equal(r3k.multiplierLabel, '2,5× a 3,5× o seu capital');
+
+    const r4k = computeRecommendedLeverageRange({
+      ...DEFAULT_TRADER_PROFILE,
+      currentCapital: 4000,
+      traderStage: 'consistente',
+    });
+    assert.equal(r4k.minDrawdown, 10000);
+    assert.equal(r4k.idealDrawdown, 12000);
+    assert.equal(r4k.maxDrawdown, 14000);
+
+    const r5kPro = computeRecommendedLeverageRange({
+      ...DEFAULT_TRADER_PROFILE,
+      currentCapital: 5000,
+      traderStage: 'profissional',
+    });
+    assert.equal(r5kPro.minDrawdown, 12500);
+    assert.equal(r5kPro.idealDrawdown, 15000);
+    assert.equal(r5kPro.maxDrawdown, 17500);
+
+    const r4kEstudo = computeRecommendedLeverageRange({
+      ...DEFAULT_TRADER_PROFILE,
+      currentCapital: 4000,
+      traderStage: 'estudo',
+    });
+    assert.equal(r4kEstudo.minDrawdown, 6000);
+    assert.equal(r4kEstudo.idealDrawdown, 10000);
+    assert.equal(r4kEstudo.maxDrawdown, 12000);
+    assert.equal(r4kEstudo.multiplierLabel, '1,5× a 3,0× o seu capital');
   });
 });
